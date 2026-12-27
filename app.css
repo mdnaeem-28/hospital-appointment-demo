@@ -352,3 +352,14 @@ fieldset.bare { border: 0; margin: 0; padding: 0; min-width: 0; }
 .live-step { display: flex; align-items: center; gap: var(--space-12); margin-top: var(--space-4); }
 .live-step .grow { flex: 1; min-width: 0; }
 .live-step .btn { flex: none; }
+
+
+/* Prescription: one block per medicine, status under it */
+.rx-list { gap: 0; padding-top: 0; padding-bottom: 0; }
+.rx-med { display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-16) 0; }
+.rx-med + .rx-med { border-top: var(--stroke-thin) solid var(--stroke-weak); }
+.rx-med .med-row { align-items: flex-start; }
+.rx-stock { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); padding-left: calc(var(--touch-min) + var(--space-12)); }
+.rx-alt { margin: 0 0 calc(var(--space-12) * -1); border-top: var(--stroke-thin) solid var(--stroke-weak); }
+.vax-row .badge { margin-top: var(--space-8); }
+a.btn .lbl, a.btn { text-decoration: none; }

@@ -15,7 +15,14 @@
   function isOpenDay(s) { return CLOSED_DOW.indexOf(parseD(s).getUTCDay()) < 0; }
 
   function openDay(n) { var x = TODAY, step = n < 0 ? -1 : 1, left = Math.abs(n); while (left) { x = shift(x, step); if (isOpenDay(x)) left--; } return x; }
-  function dfull(s) { var d = parseD(s); return WD[d.getUTCDay()] + ' ' + String(d.getUTCDate()).replace(/[0-9]/g, function (c) { return BN.charAt(+c); }) + ' ' + MON[d.getUTCMonth()]; }
+  function bnd(n) { return String(n).replace(/[0-9]/g, function (c) { return BN.charAt(+c); }); }
+  function dday(s) { var x = parseD(s); return bnd(x.getUTCDate()) + ' ' + MON[x.getUTCMonth()] + ' ' + bnd(x.getUTCFullYear()); }
+  function dow(s) { return WD[parseD(s).getUTCDay()]; }
+  function dfull(s) { return dow(s) + ' ' + dday(s); }
+  function daysTo(s) { return Math.round((parseD(s) - parseD(TODAY)) / 86400000); }
+  // How people count: how many days from now. Nothing for the current date, the date itself says it.
+  function away(s) { var n = daysTo(s); return n > 0 ? bnd(n) + ' দিন পরে' : n < 0 ? bnd(-n) + ' দিন আগে' : ''; }
+  function dwhen(s) { return dfull(s) + (daysTo(s) > 0 ? ', ' + away(s) : ''); }
 
 
   function dr(name, g, rank, degree, days) { return { name: name, g: g, rank: rank, degree: degree, days: days }; }
@@ -133,11 +140,16 @@
   }
 
 
-  function rxm(name, dose, rule, days) { return { name: name, dose: dose, rule: rule, days: days }; }
+  // stock: ok = all of it, low = only part (give of need), out = none. got: true or false after the pharmacy visit.
+  function rxm(name, dose, rule, days, more) { return Object.assign({ name: name, dose: dose, rule: rule, days: days }, more || {}); }
+  var PHARMACY = 'ফার্মেসি, নিচতলা রুম ১০৩';
   var RECORDS = {
+    b1: { diagnosis: 'গ্যাস্ট্রিকের সমস্যা', next: openDay(10), advice: ['ঝাল ও ভাজাপোড়া কম খান।', 'সময়মতো খাবার খান।', 'পরীক্ষার রিপোর্ট নিয়ে পরের সাক্ষাতে আসুন।'],
+      tests: ['রক্তের হিমোগ্লোবিন', 'আলট্রাসনোগ্রাম'],
+      meds: [rxm('ওমিপ্রাজল ২০ মি.গ্রা.', '১টি ক্যাপসুল', 'দিনে ২ বার, খাবারের আগে', '১৪ দিন', { stock: 'low', need: '২৮টির', give: '১৪টি' }), rxm('প্যারাসিটামল ৫০০ মি.গ্রা.', '১টি বড়ি', 'ব্যথা থাকলে দিনে ৩ বার', '৩ দিন', { stock: 'ok' }), rxm('অ্যান্টাসিড সিরাপ', '২ চামচ', 'দিনে ৩ বার, খাবারের পরে', '৭ দিন', { stock: 'out' })] },
 
     b7: { diagnosis: 'হাঁটুর ব্যথা (বয়সজনিত ক্ষয়)', next: openDay(8), advice: ['সিঁড়ি কম ভাঙুন, নিচু আসনে বসবেন না।', 'প্রতিদিন হালকা হাঁটুন ও হাঁটুর ব্যায়াম করুন।', 'ব্যথা বাড়লে বা হাঁটু ফুলে গেলে দেরি না করে আসুন।'],
-      meds: [rxm('প্যারাসিটামল ৫০০ মি.গ্রা.', '১টি বড়ি', 'দিনে ৩ বার', '৫ দিন'), rxm('ওমিপ্রাজল ২০ মি.গ্রা.', '১টি ক্যাপসুল', 'দিনে ২ বার, খাবারের আগে', '৭ দিন'), rxm('ক্যালসিয়াম ৫০০ মি.গ্রা.', '১টি বড়ি', 'দিনে ১ বার', '৩০ দিন'), rxm('ডাইক্লোফেনাক জেল', '১টি টিউব', 'দিনে ২ বার হাঁটুতে', 'টিউব শেষ হওয়া পর্যন্ত')] },
+      meds: [rxm('প্যারাসিটামল ৫০০ মি.গ্রা.', '১টি বড়ি', 'দিনে ৩ বার', '৫ দিন', { got: true }), rxm('ওমিপ্রাজল ২০ মি.গ্রা.', '১টি ক্যাপসুল', 'দিনে ২ বার, খাবারের আগে', '৭ দিন', { got: true }), rxm('ক্যালসিয়াম ৫০০ মি.গ্রা.', '১টি বড়ি', 'দিনে ১ বার', '৩০ দিন', { got: true }), rxm('ডাইক্লোফেনাক জেল', '১টি টিউব', 'দিনে ২ বার হাঁটুতে', 'টিউব শেষ হওয়া পর্যন্ত', { got: false })] },
     b8: { diagnosis: 'সর্দি জ্বর ও কাশি', next: null, advice: ['কুসুম গরম পানি পান করুন ও বিশ্রাম নিন।'], meds: [rxm('প্যারাসিটামল ৫০০ মি.গ্রা.', '১টি বড়ি', 'জ্বর থাকলে দিনে ৩ বার', '৩ দিন')] },
     b9: { diagnosis: 'ডায়াবেটিস (টাইপ ২)', next: openDay(12), advice: ['চিনি ও মিষ্টি বাদ দিন।', 'প্রতিদিন ৩০ মিনিট হাঁটুন।', 'পরের বার খালি পেটের রক্তের সুগার রিপোর্ট সঙ্গে আনুন।'], meds: [rxm('মেটফরমিন ৫০০ মি.গ্রা.', '১টি বড়ি', 'দিনে ২ বার, খাবারের পরে', '৩০ দিন')] },
     b10: { diagnosis: 'চোখে কম দেখা, চশমা দরকার', next: null, advice: ['লেখা পড়ার সময় চশমা পরুন।'], meds: [rxm('চোখের ড্রপ (কৃত্রিম অশ্রু)', '১ ফোঁটা', 'দিনে ৩ বার', '১৫ দিন')] },
@@ -150,7 +162,7 @@
     { id: 'r2', patient: 'p4', name: 'রক্ত পরীক্ষা (CBC)', date: openDay(-3), hospital: 'h1', rows: [res('হিমোগ্লোবিন', '১২.৪ g/dL', '১৩ থেকে ১৭ g/dL', 'low'), res('শ্বেত রক্তকণিকা', '৭,২০০ /cumm', '৪,০০০ থেকে ১১,০০০ /cumm', 'normal')] },
     { id: 'r3', patient: 'p2', name: 'রক্তের সুগার (খালি পেটে)', date: openDay(-8), hospital: 'h1', rows: [res('সুগার', '৮.২ mmol/L', '৩.৯ থেকে ৫.৫ mmol/L', 'high')] },
     { id: 'r4', patient: 'p2', name: 'HbA1c (তিন মাসের গড় সুগার)', date: openDay(-8), hospital: 'h1', rows: [res('HbA1c', '৭.৬%', '৫.৭% এর নিচে', 'high')] },
-    { id: 'r5', patient: 'p1', name: 'রক্ত পরীক্ষা (CBC)', date: openDay(-20), hospital: 'h3', rows: [res('হিমোগ্লোবিন', '১৪.১ g/dL', '১৩ থেকে ১৭ g/dL', 'normal')] }
+    { id: 'r5', patient: 'p1', name: 'রক্ত পরীক্ষা (CBC)', date: shift(TODAY, -24), hospital: 'h3', rows: [res('হিমোগ্লোবিন', '১৪.১ g/dL', '১৩ থেকে ১৭ g/dL', 'normal')] }
   ];
 
   var DATA = {
@@ -158,9 +170,11 @@
     MON: MON,
     WD: WD,
     parseD: parseD,
-    dfull: dfull,
+    dfull: dfull, dwhen: dwhen, dday: dday, away: away, daysTo: daysTo, weekday: dow,
     isOpenDay: isOpenDay,
     openDay: openDay,
+    shift: shift,
+    PHARMACY: PHARMACY,
     NOW_MIN: 500,
     FEE: 10,
     WINDOW_DAYS: 3, 
@@ -197,7 +211,7 @@
 
     awareness: [
       { id: 'a1', title: 'শীতে শিশুর ঠান্ডা ও নিউমোনিয়া', line: 'শ্বাস দ্রুত হলে দেরি না করে শিশু বিভাগে আনুন।', icon: 'baby', img: 'banner-child-winter.jpg', alt: 'কোলে থাকা একটি শিশু', body: 'শিশুর শ্বাস দ্রুত হলে, বুক দেবে গেলে বা খেতে না পারলে শিশু বিভাগে আনুন। বিভাগ বন্ধ থাকলে জরুরি বিভাগে যান।' },
-      { id: 'a2', title: 'বিনামূল্যে ডায়াবেটিস পরীক্ষা ক্যাম্প', line: dfull(openDay(3)) + ', হাসপাতালের মাঠে', icon: 'droplet', img: 'banner-diabetes.jpg', alt: 'রক্তের সুগার পরীক্ষা করা হচ্ছে', body: 'ক্যাম্পের সময় হাসপাতাল ঠিক করে জানাবে।' },
+      { id: 'a2', title: 'বিনামূল্যে ডায়াবেটিস পরীক্ষা ক্যাম্প', line: dwhen(openDay(3)) + ', হাসপাতালের মাঠে', icon: 'droplet', img: 'banner-diabetes.jpg', alt: 'রক্তের সুগার পরীক্ষা করা হচ্ছে', body: 'ক্যাম্পের সময় হাসপাতাল ঠিক করে জানাবে।' },
       { id: 'a3', title: 'শিশুদের টিকা সপ্তাহ', line: 'জন্ম নিবন্ধন কার্ড সঙ্গে আনুন।', icon: 'syringe', img: 'banner-vaccine.jpg', alt: 'শিশুর মুখে টিকার ফোঁটা দেওয়া হচ্ছে', body: 'শিশুর জন্ম নিবন্ধন কার্ড সঙ্গে আনুন। তারিখ হাসপাতাল ঠিক করে জানাবে।' },
       { id: 'a4', title: 'জ্বর হলে খেয়াল রাখুন', line: 'জ্বর তিন দিনের বেশি থাকলে ডাক্তার দেখান।', icon: 'thermometer', img: 'banner-fever.jpg', alt: 'থার্মোমিটারে জ্বর মাপা হচ্ছে', body: 'জ্বর তিন দিনের বেশি থাকলে ডাক্তার দেখান। শ্বাসকষ্ট বা খিঁচুনি হলে সঙ্গে সঙ্গে জরুরি বিভাগে যান।' }
     ],
@@ -224,7 +238,7 @@
       }
       function up(id, patient, did, date, start, status, pay, ticket) { return { id: id, patient: patient, hospital: 'h1', dept: did, date: date, start: start, status: status, pay: pay, ticket: ticket, note: '', token: null }; }
       return {
-        v: 8,
+        v: 9,
         meds: [
           { patient: 'p1', name: 'ওমিপ্রাজল ২০', how: '১টা ক্যাপসুল · সকালে খাবারের আগে', left: 5 },
           { patient: 'p2', name: 'মেটফরমিন ৫০০', how: '১টা ট্যাবলেট · দিনে ২ বার খাবারের পরে', left: 22 },
@@ -233,7 +247,8 @@
           { patient: 'p4', name: 'ক্যালসিয়াম ৫০০', how: '১টা ট্যাবলেট · দিনে ১ বার', left: 27 }
         ],
         vaccines: [
-          { patient: 'p1', name: 'জলাতঙ্ক (রেবিস) টিকা', dose: 4, of: 5, next: next2, where: 'জরুরি বিভাগ' }
+          // days: as written on the prescription. Day 0 is the date of the first dose. given: how many are taken.
+          { id: 'v1', patient: 'p1', vid: 'rabies', name: 'জলাতঙ্ক (রেবিস) টিকা', days: [0, 3, 7, 14, 28], start: shift(TODAY, -24), given: 4, hospital: 'h3', visit: 'b6', where: 'জরুরি বিভাগ' }
         ],
         session: { loggedIn: false, phone: '' },
         theme: 'light', textSize: 'normal',
@@ -255,14 +270,14 @@
           up('b3', 'p1', 'skin', next1, 540, 'closed', 'bkash', 4720),
           Object.assign(visit('b4', 'p1', 'h1', 'med', 5, 4698, 0, sent()), { token: 21 }),
           { id: 'b5', patient: 'p1', hospital: 'h1', dept: 'eye', date: openDay(-7), start: 620, status: 'cancelled', pay: 'bkash', ticket: 4650, note: '', token: null, reason: 'আমার পরিকল্পনা বদলেছে' },
-          visit('b6', 'p1', 'h3', 'med', 20, 4410, 0, sent()),
+          Object.assign(visit('b6', 'p1', 'h3', 'med', 18, 4410, 0, sent()), { date: shift(TODAY, -24) }),
           Object.assign(visit('b7', 'p4', 'h1', 'ortho', 3, 4705, 0, null), { tests: ['হাঁটুর এক্স রে', 'রক্ত পরীক্ষা (CBC)'] }),
           visit('b8', 'p4', 'h3', 'med', 26, 4302, 0, sent()),
           Object.assign(visit('b9', 'p2', 'h1', 'med', 8, 4655, 1, sent()), { tests: ['রক্তের সুগার', 'HbA1c'] }),
           visit('b10', 'p2', 'h3', 'eye', 31, 4120, 0, sent())
         ],
         notifications: [
-          { id: 'n3', title: 'টাকা জমা বাকি', body: dfull(next2) + ' ১০:৫০ এর মধ্যে হাসপাতালে ১০ টাকা জমা দিন।', day: TODAY, read: false, icon: 'banknote', to: '#/appt/b2', kind: 'warning' },
+          { id: 'n3', title: 'টাকা জমা বাকি', body: dfull(next2) + ', ১০:৫০ এর মধ্যে হাসপাতালে ১০ টাকা জমা দিন।', day: TODAY, read: false, icon: 'banknote', to: '#/appt/b2', kind: 'warning' },
           { id: 'n2', title: 'বিভাগ বন্ধ, নতুন সময় বাছুন', body: 'ত্বক বিভাগ ' + dfull(next1) + ' বন্ধ। নতুন সময় নিলে আবার ১০ টাকা লাগবে না।', day: TODAY, read: false, icon: 'calendar-x', to: '#/appt/b3', kind: 'warning' },
           { id: 'n1', title: 'অ্যাপয়েন্টমেন্ট নিশ্চিত হয়েছে', body: 'মেডিসিন বিভাগ, রুম ২০৪, ' + dfull(TODAY) + ', আসার সময় ৯:৪০ থেকে ১০:২০।', day: prev1, read: false, icon: 'circle-check', to: '#/appt/b1', kind: 'info' },
           { id: 'n5', title: 'হাড় ও জোড়া বিভাগে সাক্ষাতের মতামত দিন', body: 'আপনার মতামত হাসপাতালের সেবা আরও ভালো করতে সাহায্য করে। প্রতিটা সেবার আলাদা মতামত দিন, নাম ছাড়াই পাঠাতে পারেন।', day: openDay(-3), time: 'সন্ধ্যা ৬:০০', read: false, icon: 'message-square', to: '#/feedback/b7', kind: 'info' },
@@ -285,7 +300,7 @@
     DATA.records = {}; DATA.reports = [];
     DATA.seed = function () {
       return {
-        v: 8, meds: [], vaccines: [], records: {}, session: { loggedIn: false, phone: '' }, owner: '', noticed: false, skew: 0,
+        v: 9, meds: [], vaccines: [], records: {}, session: { loggedIn: false, phone: '' }, owner: '', noticed: false, skew: 0,
         theme: 'light', textSize: 'normal', prefs: { awareness: true }, nowMin: 0, offline: false, demo: { pay: 'success', fast: false },
         hospital: 'h1', myHospital: null, activePatient: 'p1',
         nextTicket: 4723, nextEmergency: 12, nextNotif: 100, nextPatient: 5, nextBooking: 20,
@@ -295,8 +310,8 @@
     };
 
     DATA.visitRecord = function () {
-      return { diagnosis: 'রোগের নাম ডাক্তার এখানে লিখবেন', next: openDay(8), advice: ['ডাক্তারের পরামর্শ এখানে লেখা থাকবে।'],
-        meds: [rxm('ওষুধ ১', '১টি বড়ি', 'দিনে ২ বার, খাবারের পরে', '৭ দিন'), rxm('ওষুধ ২', '১টি ক্যাপসুল', 'সকালে খাবারের আগে', '১৪ দিন')] };
+      return { diagnosis: 'রোগের নাম ডাক্তার এখানে লিখবেন', next: openDay(8), advice: ['ডাক্তারের পরামর্শ এখানে লেখা থাকবে।'], tests: ['রক্তের হিমোগ্লোবিন', 'আলট্রাসনোগ্রাম'],
+        meds: [rxm('ওষুধ ১', '১টি বড়ি', 'দিনে ২ বার, খাবারের পরে', '৭ দিন', { stock: 'ok' }), rxm('ওষুধ ২', '১টি ক্যাপসুল', 'সকালে খাবারের আগে', '১৪ দিন', { stock: 'out' })] };
     };
   }
   root.DATA = DATA;
