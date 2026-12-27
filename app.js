@@ -649,12 +649,13 @@
 
   function careCard(b) {
     var n = rec(b.id).tests.length, d = dept(b.dept), t = b.care === 'tests';
-    return '<div class="listcard is-outlined"><div class="vax-row"><span class="disc is-small">' + ic(t ? 'test-tube' : 'file-text') + '</span><div class="grow"><div class="t-small t-strong">' + (t ? bn(n) + 'টি পরীক্ষা করাতে হবে' : 'রিপোর্ট এসেছে, ডাক্তারকে দেখান') + '</div><div class="t-tiny t-weak">' + esc(patientName(b.patient)) + ' · ' + d.name + ' বিভাগ, রুম ' + d.room + '</div></div></div><a class="go" href="#/tests/' + b.id + '"><span>পরীক্ষার তালিকা দেখুন</span>' + ic('chevron-right') + '</a></div>';
+    return '<div class="listcard is-outlined"><div class="vax-row"><span class="disc is-small">' + ic(t ? 'test-tube' : 'file-text') + '</span><div class="grow"><div class="t-small t-strong">' + (t ? 'ডাক্তার ' + bn(n) + 'টি পরীক্ষা দিয়েছেন' : 'রিপোর্ট এসেছে, ডাক্তারকে দেখান') + '</div><div class="t-tiny t-weak">' + esc(patientName(b.patient)) + ' · ' + d.name + ' বিভাগ, রুম ' + d.room + '</div></div></div><a class="go" href="#/tests/' + b.id + '"><span>পরীক্ষার তালিকা দেখুন</span>' + ic('chevron-right') + '</a></div>';
   }
   function careSection(pid) { var l = cares(pid); return l.length ? section('পরীক্ষা', items(l.map(careCard))) : ''; }
   function carePlan(b) {
-    var d = dept(b.dept), at = b.care === 'tests' ? 0 : 1;
-    var list = [['পরীক্ষা করান', bn(rec(b.id).tests.length) + 'টি পরীক্ষা'], ['রিপোর্ট ডাক্তারকে দেখান', d.name + ' বিভাগ, রুম ' + d.room], ['প্রেসক্রিপশন নিন', 'রিপোর্ট দেখে ডাক্তার ওষুধ লিখবেন']];
+    var d = dept(b.dept), at = b.care === 'tests' ? 1 : 2;
+
+    var list = [['ডাক্তার দেখান', d.name + ' বিভাগ, রুম ' + d.room], ['ডাক্তারের দেওয়া পরীক্ষা করান', bn(rec(b.id).tests.length) + 'টি পরীক্ষা'], ['রিপোর্ট ডাক্তারকে দেখান', d.name + ' বিভাগ, রুম ' + d.room], ['প্রেসক্রিপশন ও ওষুধ নিন', 'রিপোর্ট দেখে ডাক্তার ওষুধ লিখবেন']];
     return '<div class="qlist">' + list.map(function (x, i) {
       return '<div class="qrow' + (i === at ? ' is-mine' : '') + '"><span class="serial">' + bn(i + 1) + '</span><div class="who"><div class="t-small t-strong">' + x[0] + '</div><div class="t-tiny t-weak">' + x[1] + '</div></div>' + (i < at ? badge('success', 'check', 'হয়েছে') : i === at ? badge('warning', 'clock', 'এখন করুন') : badge('', 'calendar', 'এরপর')) + '</div>';
     }).join('') + '</div>';
@@ -1124,7 +1125,7 @@
     if (st === 'closed') info = noteBox('error', 'door-closed', dfull(b.date) + ' ' + d.name + ' বিভাগ বন্ধ, তাই সময় বাতিল হয়েছে। নতুন সময় নিলে আবার ১০ টাকা লাগবে না।');
     var r = st === 'done' ? rec(b.id) : null, due = S.feedbackDue && S.feedbackDue[b.id];
     var fresh = !!r && !b.care && (b.rxDate || b.date) === DATA.TODAY;
-    if (r && b.care) info = section('এরপর কী করবেন', carePlan(b));
+    if (r && b.care) info = section('চিকিৎসার ধাপ', carePlan(b));
     else if (fresh) info = section('ডাক্তার দেখানোর পরে', '<div class="card-list">' +
       '<div class="row">' + ic('pill').replace('icon-pill"', 'icon-pill lead"') + '<span class="label"><span class="t-small t-strong blk">' + bn(r.meds.length) + 'টি ওষুধ নিন</span><span class="t-tiny t-weak blk">' + DATA.PHARMACY + '</span></span></div>' +
       (r.next ? '<div class="row">' + ic('calendar').replace('icon-calendar"', 'icon-calendar lead"') + '<span class="label"><span class="t-small t-strong blk">আবার দেখাতে আসুন</span><span class="t-tiny t-weak blk">' + dwhen(r.next) + '</span></span></div>' : '') + '</div>');
@@ -1226,7 +1227,7 @@
   H['demo-enter'] = function (el) {
     var b = booking(el.getAttribute('data-id')); b.status = 'done';
     if (LIVE) liveVisit(b);
-    if (b.care) notify({ title: 'পরীক্ষা করাতে হবে', body: dept(b.dept).name + ' বিভাগের ডাক্তার ' + bn(b.tests.length) + 'টি পরীক্ষা দিয়েছেন। কোথায় করাবেন দেখুন।', icon: 'test-tube', to: '#/tests/' + b.id });
+    if (b.care) notify({ title: 'ডাক্তার পরীক্ষা দিয়েছেন', body: dept(b.dept).name + ' বিভাগের ডাক্তার ' + bn(b.tests.length) + 'টি পরীক্ষা দিয়েছেন। কোথায় করাবেন দেখুন।', icon: 'test-tube', to: '#/tests/' + b.id });
     else { notify({ title: 'দেখা হয়েছে', body: dept(b.dept).name + ' বিভাগ। প্রেসক্রিপশনের ওষুধ কোথায় পাবেন দেখুন।', icon: 'badge-check', to: '#/rx/' + b.id }); askLater(b); }
     S.queue = { serving: 12, updated: 0, calledAt: 0 }; save(); replace('#/appt/' + b.id); toast('দেখা হয়েছে', { type: 'success' });
   };
@@ -1894,7 +1895,7 @@
       var alt = elsewhere(b.hospital, function (x) { return hasTest(x, name); });
       return itemCardCol(top(badge('error', 'ban', 'এই হাসপাতালে হয় না')) + (alt.length ? '<div class="t-small">যে সরকারি হাসপাতালে হয়:</div><div class="rx-alt">' + altRows(alt) + '</div>' : '<div class="t-small">কোথায় করাবেন, ডাক্তারকে জিজ্ঞেস করুন।</div>'));
     });
-    return section('পরীক্ষা ' + bn(names.length) + 'টি', items(cards));
+    return section('ডাক্তারের দেওয়া পরীক্ষা ' + bn(names.length) + 'টি', items(cards));
   }
   function rxVax(b) { var v = vaxOf(b.patient).filter(function (x) { return x.visit === b.id; })[0]; return v ? section('টিকা', vaxRow(v)) : ''; }
   function visitHead(b) { var d = dept(b.dept); return itemCardCol('<div>' + (b.doctor ? '<div class="t-body t-strong">' + b.doctor + '</div>' : '') + '<div class="t-small t-weak">' + d.name + ' বিভাগ · ' + hosp(b.hospital).short + '</div><div class="t-small t-weak">' + dfull(b.date) + ' · রোগী ' + esc(patientName(b.patient)) + '</div></div>'); }
@@ -1907,7 +1908,7 @@
       tab: 'appts', sunk: true, top: topDetail('পরীক্ষার তালিকা', '#/appt/' + id),
       body: (LIVE ? noteBox('warning', 'triangle-alert', 'এটি ডেমো তালিকা। এটি দেখে কোনো পরীক্ষা করাবেন না।') : '') + visitHead(b) +
         (ready ? noteBox('success', 'file-text', '<strong>রিপোর্ট এসেছে।</strong> রিপোর্ট নিয়ে রুম ' + d.room + ' এ ডাক্তারকে দেখান।') : '') +
-        section('এরপর কী করবেন', carePlan(b)) + rxTests(b, r) + careDemo(b),
+        section('চিকিৎসার ধাপ', carePlan(b)) + rxTests(b, r) + careDemo(b),
       foot: actionbar((ready ? btn('রুমের পথ দেখুন', 'nav', { data: ' data-to="#/route/' + b.hospital + '/' + b.dept + '"' }) : '') + homeBtn(ready ? 'tertiary' : 'secondary'))
     };
   });
