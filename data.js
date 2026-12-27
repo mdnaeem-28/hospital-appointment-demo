@@ -161,9 +161,11 @@
   // stock: ok = all of it, low = only part (give of need), out = none. got: true or false after the pharmacy visit.
   function rxm(name, dose, rule, days, more) { return Object.assign({ name: name, dose: dose, rule: rule, days: days }, more || {}); }
   var PHARMACY = 'ফার্মেসি, নিচতলা রুম ১০৩';
+
   var RECORDS = {
-    b1: { diagnosis: 'গ্যাস্ট্রিকের সমস্যা', next: openDay(10), advice: ['ঝাল ও ভাজাপোড়া কম খান।', 'সময়মতো খাবার খান।', 'পরীক্ষার রিপোর্ট নিয়ে পরের সাক্ষাতে আসুন।'],
-      tests: ['রক্তের হিমোগ্লোবিন', 'আলট্রাসনোগ্রাম'],
+    b11: { diagnosis: 'রক্তস্বল্পতা', next: openDay(12), advice: ['শাক, ডিম ও কলিজা খাওয়ান।', 'সিরাপ খাওয়ানোর আগে বোতল ঝাঁকিয়ে নিন।'], tests: ['রক্তের হিমোগ্লোবিন', 'প্রস্রাব পরীক্ষা'],
+      meds: [rxm('আয়রন সিরাপ', '১ চামচ', 'দিনে ১ বার, খাবারের পরে', '৩০ দিন', { stock: 'ok' }), rxm('ভিটামিন সি ২৫০ মি.গ্রা.', '১টি বড়ি', 'দিনে ১ বার', '৩০ দিন', { stock: 'out' })] },
+    b1: { diagnosis: 'গ্যাস্ট্রিকের সমস্যা', next: openDay(10), advice: ['ঝাল ও ভাজাপোড়া কম খান।', 'সময়মতো খাবার খান।'],
       meds: [rxm('ওমিপ্রাজল ২০ মি.গ্রা.', '১টি ক্যাপসুল', 'দিনে ২ বার, খাবারের আগে', '১৪ দিন', { stock: 'low', need: '২৮টির', give: '১৪টি' }), rxm('প্যারাসিটামল ৫০০ মি.গ্রা.', '১টি বড়ি', 'ব্যথা থাকলে দিনে ৩ বার', '৩ দিন', { stock: 'ok' }), rxm('অ্যান্টাসিড সিরাপ', '২ চামচ', 'দিনে ৩ বার, খাবারের পরে', '৭ দিন', { stock: 'out' })] },
 
     b7: { diagnosis: 'হাঁটুর ব্যথা (বয়সজনিত ক্ষয়)', next: openDay(8), advice: ['সিঁড়ি কম ভাঙুন, নিচু আসনে বসবেন না।', 'প্রতিদিন হালকা হাঁটুন ও হাঁটুর ব্যায়াম করুন।', 'ব্যথা বাড়লে বা হাঁটু ফুলে গেলে দেরি না করে আসুন।'],
@@ -183,7 +185,16 @@
     { id: 'r5', patient: 'p1', name: 'রক্ত পরীক্ষা (CBC)', date: shift(TODAY, -24), hospital: 'h3', rows: [res('হিমোগ্লোবিন', '১৪.১ g/dL', '১৩ থেকে ১৭ g/dL', 'normal')] }
   ];
 
+
+  var LATER = {
+    b11: [
+      { id: 'r6', patient: 'p3', name: 'রক্তের হিমোগ্লোবিন', date: TODAY, hospital: 'h1', rows: [res('হিমোগ্লোবিন', '৯.৮ g/dL', '১১.৫ থেকে ১৫.৫ g/dL', 'low')] },
+      { id: 'r7', patient: 'p3', name: 'প্রস্রাব পরীক্ষা', date: TODAY, hospital: 'h1', rows: [res('সংক্রমণ', 'নেই', 'সংক্রমণ না থাকা', 'normal')] }
+    ]
+  };
+
   var DATA = {
+    LATER: LATER,
     TODAY: TODAY,
     MON: MON,
     WD: WD,
@@ -294,7 +305,8 @@
           Object.assign(visit('b7', 'p4', 'h1', 'ortho', 3, 4705, 0, null), { tests: ['হাঁটুর এক্স রে', 'রক্ত পরীক্ষা (CBC)'] }),
           visit('b8', 'p4', 'h3', 'med', 26, 4302, 0, sent()),
           Object.assign(visit('b9', 'p2', 'h1', 'med', 8, 4655, 1, sent()), { tests: ['রক্তের সুগার', 'HbA1c'] }),
-          visit('b10', 'p2', 'h3', 'eye', 31, 4120, 0, sent())
+          visit('b10', 'p2', 'h3', 'eye', 31, 4120, 0, sent()),
+          Object.assign(visit('b11', 'p3', 'h1', 'ped', 1, 4716, 0, null), { tests: ['রক্তের হিমোগ্লোবিন', 'প্রস্রাব পরীক্ষা'], care: 'tests' })
         ],
         notifications: [
           { id: 'n3', title: 'টাকা জমা বাকি', body: dfull(next2) + ', ১০:৫০ এর মধ্যে হাসপাতালে ১০ টাকা জমা দিন।', day: TODAY, read: false, icon: 'banknote', to: '#/appt/b2', kind: 'warning' },
@@ -317,7 +329,7 @@
 
     HOSPITALS.forEach(function (h) { delete h.amb; delete h.blood; });
     DATA.awareness = DATA.awareness.filter(function (a) { return a.id === 'a1' || a.id === 'a4'; });
-    DATA.records = {}; DATA.reports = [];
+    DATA.records = {}; DATA.reports = []; DATA.LATER = {};
     DATA.seed = function () {
       return {
         v: 9, meds: [], vaccines: [], records: {}, session: { loggedIn: false, phone: '' }, owner: '', noticed: false, skew: 0,
@@ -329,8 +341,8 @@
       };
     };
 
-    DATA.visitRecord = function () {
-      return { diagnosis: 'রোগের নাম ডাক্তার এখানে লিখবেন', next: openDay(8), advice: ['ডাক্তারের পরামর্শ এখানে লেখা থাকবে।'], tests: ['রক্তের হিমোগ্লোবিন', 'আলট্রাসনোগ্রাম'],
+    DATA.visitRecord = function (withTests) {
+      return { diagnosis: 'রোগের নাম ডাক্তার এখানে লিখবেন', next: openDay(8), advice: ['ডাক্তারের পরামর্শ এখানে লেখা থাকবে।'], tests: withTests ? ['রক্তের হিমোগ্লোবিন', 'আলট্রাসনোগ্রাম'] : [],
         meds: [rxm('ওষুধ ১', '১টি বড়ি', 'দিনে ২ বার, খাবারের পরে', '৭ দিন', { stock: 'ok' }), rxm('ওষুধ ২', '১টি ক্যাপসুল', 'সকালে খাবারের আগে', '১৪ দিন', { stock: 'out' })] };
     };
   }

@@ -60,6 +60,9 @@
 
   function rec(id) { return (S.records && S.records[id]) || DATA.records[id]; }
 
+  function reports() { return DATA.reports.concat(S.reports || []); }
+  function cares(pid) { return S.bookings.filter(function (b) { return b.status === 'done' && b.care && (!pid || b.patient === pid) && patient(b.patient); }); }
+
   function syncClock() {
     if (!LIVE) return;
     var t = new Date(Date.now() + (S.skew || 0) + 6 * 3600000), day = t.toISOString().slice(0, 10);
@@ -143,6 +146,7 @@
   }
   function patientName(id) { var p = patient(id); return p ? p.name : ''; }
   function statusBadge(b) {
+    if (b.status === 'done' && b.care) return b.care === 'tests' ? badge('warning', 'test-tube', 'পরীক্ষা বাকি') : badge('warning', 'file-text', 'রিপোর্ট দেখানো বাকি');
     var m = { confirmed: ['success', 'circle-check', 'নিশ্চিত'], cash_due: ['warning', 'banknote', 'টাকা জমা বাকি'], arrived: ['info', 'radio', 'পৌঁছেছেন'], called: ['warning', 'bell-ring', 'ডাক এসেছে'], missed: ['error', 'circle-x', 'ডাকে সাড়া মেলেনি'], closed: ['error', 'door-closed', 'বিভাগ বন্ধ'], done: ['success', 'badge-check', 'দেখা হয়েছে'], cancelled: ['', 'ban', 'বাতিল'] }[b.status];
     return badge(m[0], m[1], m[2]);
   }
@@ -578,10 +582,10 @@
 
   function famCard(p, manage) {
     var meds = medsOf(p.id), t = p.treatment, last = visitsOf(p.id)[0];
-    var none = !t && !meds.length;
+    var none = !t && !meds.length, care = cares(p.id)[0];
     var head = '<span class="fam-head"><span class="avatar" aria-hidden="true">' + esc(p.short) + '</span><span class="grow"><span class="t-body t-strong blk">' + esc(p.name) + '</span><span class="t-small t-weak blk">' + esc(p.rel) + ', বয়স ' + bn(p.age) + '</span></span>' + chev() + '</span>';
     var info = (t ? '<span class="t-small blk">চলমান চিকিৎসা: <span class="t-strong">' + dept(t.dept).name + ' বিভাগ</span></span>' : '') +
-      (none ? '<span class="t-small t-weak blk">কোনো চিকিৎসা চলছে না</span>' : '') +
+      (care ? '<span class="t-small blk">' + dept(care.dept).name + ' বিভাগ: <span class="t-strong">' + (care.care === 'tests' ? 'পরীক্ষা বাকি' : 'রিপোর্ট দেখানো বাকি') + '</span></span>' : none ? '<span class="t-small t-weak blk">কোনো চিকিৎসা চলছে না</span>' : '') +
       (last ? '<span class="t-tiny t-weak blk">শেষ অ্যাপয়েন্টমেন্ট: ' + dfull(last.date) + ', ' + dept(last.dept).name + ', ' + hosp(last.hospital).short + '</span>' : '') +
 
       (manage ? meds.map(medRow).join('') : (meds.length ? medRow(meds[0]) + (meds.length > 1 ? '<span class="t-tiny t-weak blk">আরও ' + bn(meds.length - 1) + 'টা ওষুধ চলছে</span>' : '') : ''));
@@ -610,7 +614,7 @@
 
   function fbPending() {
     var from = DATA.openDay(-7);
-    return S.bookings.filter(function (b) { return b.status === 'done' && !b.feedback && b.date >= from && patient(b.patient); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0] || null;
+    return S.bookings.filter(function (b) { return b.status === 'done' && !b.care && !b.feedback && b.date >= from && patient(b.patient); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0] || null;
   }
   function fbCard() {
     var b = UI.fbLater ? null : fbPending();
@@ -641,6 +645,24 @@
   function vaccineCard() {
     var rows = vaxOf().map(function (v) { return vaxRow(v, true); }).join('');
     return rows ? '<section class="stack-8"><h2 class="group-title">টিকা</h2>' + rows + '</section>' : '';
+  }
+
+  function careCard(b) {
+    var n = rec(b.id).tests.length, d = dept(b.dept), t = b.care === 'tests';
+    return '<div class="listcard is-outlined"><div class="vax-row"><span class="disc is-small">' + ic(t ? 'test-tube' : 'file-text') + '</span><div class="grow"><div class="t-small t-strong">' + (t ? bn(n) + 'টি পরীক্ষা করাতে হবে' : 'রিপোর্ট এসেছে, ডাক্তারকে দেখান') + '</div><div class="t-tiny t-weak">' + esc(patientName(b.patient)) + ' · ' + d.name + ' বিভাগ, রুম ' + d.room + '</div></div></div><a class="go" href="#/tests/' + b.id + '"><span>পরীক্ষার তালিকা দেখুন</span>' + ic('chevron-right') + '</a></div>';
+  }
+  function careSection(pid) { var l = cares(pid); return l.length ? section('পরীক্ষা', items(l.map(careCard))) : ''; }
+  function carePlan(b) {
+    var d = dept(b.dept), at = b.care === 'tests' ? 0 : 1;
+    var list = [['পরীক্ষা করান', bn(rec(b.id).tests.length) + 'টি পরীক্ষা'], ['রিপোর্ট ডাক্তারকে দেখান', d.name + ' বিভাগ, রুম ' + d.room], ['প্রেসক্রিপশন নিন', 'রিপোর্ট দেখে ডাক্তার ওষুধ লিখবেন']];
+    return '<div class="qlist">' + list.map(function (x, i) {
+      return '<div class="qrow' + (i === at ? ' is-mine' : '') + '"><span class="serial">' + bn(i + 1) + '</span><div class="who"><div class="t-small t-strong">' + x[0] + '</div><div class="t-tiny t-weak">' + x[1] + '</div></div>' + (i < at ? badge('success', 'check', 'হয়েছে') : i === at ? badge('warning', 'clock', 'এখন করুন') : badge('', 'calendar', 'এরপর')) + '</div>';
+    }).join('') + '</div>';
+  }
+  function careDemo(b) {
+    if (LIVE || !b.care) return '';
+    var t = b.care === 'tests';
+    return '<fieldset class="demo-box note is-plain" style="display:flex;flex-direction:column"><legend class="t-small t-strong">ডেমো নিয়ন্ত্রণ</legend><div class="t-small">' + (t ? 'পরীক্ষা শেষ হয়ে রিপোর্ট এলে কী হয় দেখুন।' : 'ডাক্তার রিপোর্ট দেখার পরে কী হয় দেখুন।') + '</div><button type="button" class="btn btn-secondary" data-act="' + (t ? 'demo-report' : 'demo-rx') + '" data-id="' + b.id + '">' + (t ? 'রিপোর্ট এসেছে' : 'ডাক্তার রিপোর্ট দেখেছেন') + '</button></fieldset>';
   }
   function hasVax(hid, vid) { return DATA.info(hid).vaccines.some(function (x) { return x.id === vid && x.on; }); }
   function hasTest(hid, name) { return DATA.info(hid).tests.filter(function (t) { return t.name === name; })[0]; }
@@ -695,7 +717,7 @@
         '<section class="stack-8"><h2 class="group-title">পরের অ্যাপয়েন্টমেন্ট</h2>' + patientChips() + homeCard(p.id) + fbCard() + '</section>' +
         (nextBooking(p.id) && ['confirmed', 'cash_due', 'closed'].indexOf(nextBooking(p.id).status) >= 0 ? '<section>' + roomLine(dept(nextBooking(p.id).dept)) + '</section>' : '') +
         (more.length ? '<section class="stack-8"><h2 class="group-title">আরও অ্যাপয়েন্টমেন্ট</h2><div class="card-list">' + more.map(function (b) { return '<a class="row" href="#/appt/' + b.id + '"><span class="label"><span class="t-strong blk">' + dept(b.dept).name + ' বিভাগ</span><span class="t-small t-weak blk">' + dwhen(b.date) + ', ' + rng(b.start) + '</span></span>' + ic('chevron-right', false).replace('icon-chevron-right"', 'icon-chevron-right chev"') + '</a>'; }).join('') + '</div></section>' : '') +
-        familySection() + vaccineCard() + videoSection() +
+        careSection() + familySection() + vaccineCard() + videoSection() +
         '<section class="stack-8"><h2 class="group-title">দ্রুত কাজ</h2><div class="card-list">' +
         '<a class="row" href="#/new/opd">' + ic('stethoscope').replace('icon-stethoscope"', 'icon-stethoscope lead"') + '<span class="label">বহির্বিভাগে অ্যাপয়েন্টমেন্ট</span>' + ic('chevron-right').replace('icon-chevron-right"', 'icon-chevron-right chev"') + '</a>' +
         '<a class="row" href="#/emergency/hospital">' + ic('siren').replace('icon-siren"', 'icon-siren lead"') + '<span class="label">জরুরি টিকিট কাটুন</span>' + ic('chevron-right').replace('icon-chevron-right"', 'icon-chevron-right chev"') + '</a>' +
@@ -1101,23 +1123,24 @@
     if (st === 'cash_due') info = noteBox('warning', 'banknote', 'কাউন্টারে বা কিওস্কে ১০ টাকা জমা দিয়ে টিকিট নিন। টাকা জমা দিলেই পৌঁছানো নিশ্চিত হবে। ' + tm(b.start + 30) + ' এর মধ্যে না এলে সময়টি ছেড়ে দেওয়া হবে।');
     if (st === 'closed') info = noteBox('error', 'door-closed', dfull(b.date) + ' ' + d.name + ' বিভাগ বন্ধ, তাই সময় বাতিল হয়েছে। নতুন সময় নিলে আবার ১০ টাকা লাগবে না।');
     var r = st === 'done' ? rec(b.id) : null, due = S.feedbackDue && S.feedbackDue[b.id];
-    var fresh = !!r && b.date === DATA.TODAY;
-    if (fresh) info = section('ডাক্তার দেখানোর পরে', '<div class="card-list">' +
+    var fresh = !!r && !b.care && (b.rxDate || b.date) === DATA.TODAY;
+    if (r && b.care) info = section('এরপর কী করবেন', carePlan(b));
+    else if (fresh) info = section('ডাক্তার দেখানোর পরে', '<div class="card-list">' +
       '<div class="row">' + ic('pill').replace('icon-pill"', 'icon-pill lead"') + '<span class="label"><span class="t-small t-strong blk">' + bn(r.meds.length) + 'টি ওষুধ নিন</span><span class="t-tiny t-weak blk">' + DATA.PHARMACY + '</span></span></div>' +
-      ((r.tests || []).length ? '<div class="row">' + ic('test-tube').replace('icon-test-tube"', 'icon-test-tube lead"') + '<span class="label"><span class="t-small t-strong blk">' + bn(r.tests.length) + 'টি পরীক্ষা করান</span><span class="t-tiny t-weak blk">' + r.tests.join(', ') + '</span></span></div>' : '') +
       (r.next ? '<div class="row">' + ic('calendar').replace('icon-calendar"', 'icon-calendar lead"') + '<span class="label"><span class="t-small t-strong blk">আবার দেখাতে আসুন</span><span class="t-tiny t-weak blk">' + dwhen(r.next) + '</span></span></div>' : '') + '</div>');
-    else if (st === 'done' && r) rows = '<div class="card-list"><a class="row" href="#/rx/' + b.id + '">' + ic('file-text').replace('icon-file-text"', 'icon-file-text lead"') + '<span class="label"><span class="t-small t-strong blk">প্রেসক্রিপশন দেখুন</span><span class="t-tiny t-weak blk">' + bn(r.meds.length) + 'টি ওষুধ' + ((r.tests || b.tests || []).length ? ', ' + bn((r.tests || b.tests).length) + 'টি পরীক্ষা' : '') + '</span></span>' + chev() + '</a></div>' + rows;
+    else if (st === 'done' && r) rows = '<div class="card-list"><a class="row" href="#/rx/' + b.id + '">' + ic('file-text').replace('icon-file-text"', 'icon-file-text lead"') + '<span class="label"><span class="t-small t-strong blk">প্রেসক্রিপশন দেখুন</span><span class="t-tiny t-weak blk">' + bn(r.meds.length) + 'টি ওষুধ</span></span>' + chev() + '</a></div>' + rows;
     if (st === 'cancelled') info = noteBox('plain', 'info', 'কারণ: ' + esc(b.reason || ''));
-    var askFeedback = st === 'done' && !b.feedback && !(fresh && !(due && due.sent));
+    var askFeedback = st === 'done' && !b.care && !b.feedback && !(fresh && !(due && due.sent));
     if (askFeedback) info += '<div class="listcard is-outlined"><p class="t-small">' + FB_LINE + '</p>' + btn('মতামত দিন', 'nav', { data: ' data-to="#/feedback/' + b.id + '"' }) + '</div>';
     else if (st === 'done' && b.feedback) info += noteBox('success', 'circle-check', 'মতামত পাঠানো হয়েছে। ধন্যবাদ।');
-    var demo = '';
+    var demo = careDemo(b);
     if (!LIVE && fresh && !b.feedback && due && !due.sent) demo = '<fieldset class="demo-box note is-plain" style="display:flex;flex-direction:column"><legend class="t-small t-strong">ডেমো নিয়ন্ত্রণ</legend><div class="t-small">হাসপাতাল থেকে বের হওয়ার পরে, ' + dueTime(due.at) + 'টায় মতামতের অনুরোধ যায়।</div><button type="button" class="btn btn-secondary" data-act="demo-evening" data-id="' + b.id + '">সময় এগিয়ে ' + dueTime(due.at) + ' করুন</button></fieldset>';
     if (!LIVE && st === 'cash_due') demo = '<fieldset class="demo-box note is-plain" style="display:flex;flex-direction:column"><legend class="t-small t-strong">ডেমো নিয়ন্ত্রণ</legend><div class="t-small">কাউন্টারে টাকা জমা দিলে কী হয় দেখুন।</div><button type="button" class="btn btn-secondary" data-act="demo-cash" data-id="' + b.id + '">কাউন্টারে ১০ টাকা জমা হয়েছে</button></fieldset>';
     if (st === 'confirmed') { var ok = canPrint(b); acts = btn('টিকিট প্রিন্ট করুন', 'print-start', { id: 'print-btn', data: ' data-id="' + b.id + '"', unavailable: 'pr-r', notReady: !ok }) + reasonLine('pr-r', '') + moveBtn(b, { kind: 'secondary' }); }
     else if (st === 'cash_due') acts = moveBtn(b);
     else if (st === 'arrived' || st === 'called' || st === 'missed') acts = btn('লাইভ সিরিয়াল দেখুন', 'nav', { data: ' data-to="#/live/' + b.id + '"' });
     else if (st === 'closed') acts = btn('নতুন সময় বাছুন', 'resched', { data: ' data-id="' + b.id + '"' });
+    else if (r && b.care) acts = btn('পরীক্ষার তালিকা দেখুন', 'nav', { data: ' data-to="#/tests/' + b.id + '"' });
     else if (fresh) acts = btn('প্রেসক্রিপশন দেখুন', 'nav', { data: ' data-to="#/rx/' + b.id + '"' });
     else acts = btn(st === 'done' ? 'নতুন অ্যাপয়েন্টমেন্ট নিন' : 'আবার অ্যাপয়েন্টমেন্ট নিন', 'rebook', { kind: askFeedback ? 'secondary' : 'primary', data: ' data-id="' + b.id + '"' });
     return { tab: 'appts', top: topDetail('অ্যাপয়েন্টমেন্ট', '#/appts'), body: body + info + rows + (st === 'confirmed' || st === 'cash_due' ? '<div class="leave">' + btn('অ্যাপয়েন্টমেন্ট বাতিল করুন', 'cancel-ask', { kind: 'tertiary', destructive: true, data: ' data-id="' + b.id + '"' }) + '</div>' : '') + demo, foot: actionbar(acts + homeBtn()) };
@@ -1202,13 +1225,26 @@
   H['demo-advance'] = function () { qAcc = 0; advanceQueue(); toast('সিরিয়াল এগিয়েছে', { type: 'info', ms: 2000 }); };
   H['demo-enter'] = function (el) {
     var b = booking(el.getAttribute('data-id')); b.status = 'done';
-    notify({ title: 'দেখা হয়েছে', body: dept(b.dept).name + ' বিভাগ। প্রেসক্রিপশনের ওষুধ ও পরীক্ষা কোথায় পাবেন দেখুন।', icon: 'badge-check', to: '#/rx/' + b.id });
-
-    S.feedbackDue = S.feedbackDue || {}; S.feedbackDue[b.id] = { at: Math.max(S.nowMin + 120, 1080), date: DATA.TODAY, sent: false, popped: false };
     if (LIVE) liveVisit(b);
+    if (b.care) notify({ title: 'পরীক্ষা করাতে হবে', body: dept(b.dept).name + ' বিভাগের ডাক্তার ' + bn(b.tests.length) + 'টি পরীক্ষা দিয়েছেন। কোথায় করাবেন দেখুন।', icon: 'test-tube', to: '#/tests/' + b.id });
+    else { notify({ title: 'দেখা হয়েছে', body: dept(b.dept).name + ' বিভাগ। প্রেসক্রিপশনের ওষুধ কোথায় পাবেন দেখুন।', icon: 'badge-check', to: '#/rx/' + b.id }); askLater(b); }
     S.queue = { serving: 12, updated: 0, calledAt: 0 }; save(); replace('#/appt/' + b.id); toast('দেখা হয়েছে', { type: 'success' });
   };
 
+
+  function askLater(b) { S.feedbackDue = S.feedbackDue || {}; S.feedbackDue[b.id] = { at: Math.max(S.nowMin + 120, 1080), date: DATA.TODAY, sent: false, popped: false }; }
+  function show(h) { save(); if (curHash === h) rerender(); else replace(h); }
+  H['demo-report'] = function (el) {
+    var b = booking(el.getAttribute('data-id')); b.care = 'report'; S.reports = (S.reports || []).concat(DATA.LATER[b.id] || []);
+    notify({ title: 'রিপোর্ট এসেছে', body: 'রিপোর্ট নিয়ে ' + dept(b.dept).name + ' বিভাগ, রুম ' + dept(b.dept).room + ' এ ডাক্তারকে দেখান।', icon: 'file-text', to: '#/tests/' + b.id });
+    show('#/tests/' + b.id); toast('রিপোর্ট এসেছে', { type: 'success' });
+  };
+  H['demo-rx'] = function (el) {
+    var b = booking(el.getAttribute('data-id')), r = rec(b.id); b.care = ''; b.rxDate = DATA.TODAY;
+    if (LIVE) liveMeds(b, r); else { S.meds = S.meds.concat([{ patient: b.patient, name: r.meds[0].name, how: r.meds[0].dose + ' · ' + r.meds[0].rule, left: 30 }]); patient(b.patient).treatment = { dept: b.dept, condition: r.diagnosis }; }
+    notify({ title: 'প্রেসক্রিপশন এসেছে', body: 'রিপোর্ট দেখে ডাক্তার ' + bn(r.meds.length) + 'টি ওষুধ লিখেছেন। কোথায় পাবেন দেখুন।', icon: 'pill', to: '#/rx/' + b.id }); askLater(b);
+    show('#/rx/' + b.id); toast('প্রেসক্রিপশন এসেছে', { type: 'success' });
+  };
   H['demo-reslot'] = function (el, e, given) { var b = given || booking(el.getAttribute('data-id')); b.status = 'called'; S.queue.calledAt = Date.now(); save(); rerender(); toast('ফাঁকা ঘরে আপনার ডাক এসেছে। রুমে যান।', { type: 'warning' }); };
   H['leave-ask'] = function (el) {
     var b = booking(el.getAttribute('data-id'));
@@ -1810,12 +1846,12 @@
     var p = patient(pid); if (!p) return { redirect: '#/family' };
     var t = p.treatment, visits = visitsOf(pid);
     var next = myBookings(pid, 'upcoming').filter(function (b) { return b.status !== 'closed'; })[0];
-    var follow = visits.map(function (b) { return { b: b, r: rec(b.id) }; }).filter(function (x) { return x.r && x.r.next && x.r.next >= DATA.TODAY; })[0];
+    var follow = visits.map(function (b) { return { b: b, r: rec(b.id) }; }).filter(function (x) { return x.r && !x.b.care && x.r.next && x.r.next >= DATA.TODAY; })[0];
     var nextCard = next ? '<div class="listcard is-outlined"><div><div class="t-body t-strong">' + dwhen(next.date) + '</div><div class="t-small t-weak">' + hosp(next.hospital).short + ' · ' + dept(next.dept).name + ' বিভাগ, রুম ' + dept(next.dept).room + '</div></div><a class="go" href="#/appt/' + next.id + '"><span>অ্যাপয়েন্টমেন্ট দেখুন</span>' + ic('chevron-right') + '</a></div>'
       : itemCardCol('<div class="t-small t-weak">কোনো অ্যাপয়েন্টমেন্ট নেওয়া নেই।</div>' + (follow ? '<div class="t-small">ডাক্তার ' + dwhen(follow.r.next) + ' আবার দেখাতে বলেছেন।</div>' : '') + btn('অ্যাপয়েন্টমেন্ট নিন', 'member-book', { kind: 'tertiary', size: 'medium', data: ' data-id="' + pid + '"' }));
     var meds = medsOf(pid);
     var past = visits.map(function (b) { return '<a class="listcard is-outlined is-item" href="#/rx/' + b.id + '"><span class="disc is-small" aria-hidden="true">' + ic(dept(b.dept).icon) + '</span><span class="grow"><span class="t-small t-strong blk">' + (b.doctor || dept(b.dept).name + ' বিভাগ') + '</span><span class="t-tiny t-weak blk">' + dept(b.dept).name + ' বিভাগ · ' + hosp(b.hospital).short + '</span><span class="t-tiny t-weak blk">' + dfull(b.date) + '</span></span>' + chev() + '</a>'; });
-    var reps = DATA.reports.filter(function (r) { return r.patient === pid; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).map(function (r) {
+    var reps = reports().filter(function (r) { return r.patient === pid; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).map(function (r) {
       return itemCardCol('<div class="hrow"><span class="disc is-small" aria-hidden="true">' + ic(/এক্স রে/.test(r.name) ? 'scan' : 'test-tube') + '</span><div class="grow"><div class="t-small t-strong">' + r.name + '</div><div class="t-tiny t-weak">' + dfull(r.date) + ' · ' + hosp(r.hospital).short + '</div></div></div>' + r.rows.map(function (x) { var g = FLAG[x.flag]; return '<div class="rep-row"><div class="grow"><div class="t-small">' + x.k + ': <span class="t-strong">' + x.v + '</span></div><div class="t-tiny t-weak">স্বাভাবিক সীমা: ' + x.range + '</div></div>' + badge(g[0], g[1], g[2]) + '</div>'; }).join(''));
     });
     function none(text) { return itemCard('<div class="t-small t-weak">' + text + '</div>'); }
@@ -1823,7 +1859,7 @@
       tab: 'family', sunk: true, top: topDetail('স্বাস্থ্য প্রোফাইল', '#/family'), foot: '',
 
       body: itemCard('<span class="avatar" aria-hidden="true">' + esc(p.short) + '</span><div class="grow"><h1 class="t-h4">' + esc(p.name) + '</h1><div class="t-small t-weak">' + esc(p.rel) + ', বয়স ' + bn(p.age) + '</div>' + (t ? '<div class="t-small"><span class="t-weak">এখন চলছে: </span><span class="t-strong">' + t.condition + '</span>, ' + dept(t.dept).name + ' বিভাগ</div>' : '<div class="t-small t-weak">কোনো চিকিৎসা চলছে না।</div>') + '</div>') +
-        section('পরের সাক্ষাৎ', nextCard) +
+        careSection(pid) + section('পরের সাক্ষাৎ', nextCard) +
         section('চলমান ওষুধ', meds.length ? items(meds.slice().sort(function (a, b) { return a.left - b.left; }).map(function (m) { return itemCard(medRow(m)); })) : none('কোনো ওষুধ চলছে না।')) +
         (vaxOf(pid).length ? section('টিকা', items(vaxOf(pid).map(function (v) { return vaxRow(v); }))) : '') +
         section('সর্বশেষ রিপোর্ট', reps.length ? items(reps) : none('কোনো রিপোর্ট নেই।')) +
@@ -1841,12 +1877,19 @@
     }).join('');
     return section('ওষুধ ' + bn(r.meds.length) + 'টি', (asks ? '<div class="card-list"><div class="row">' + ic('map-pin').replace('icon-map-pin"', 'icon-map-pin lead"') + '<span class="label"><span class="t-small t-strong blk">' + DATA.PHARMACY + '</span><span class="t-tiny t-weak blk">' + bn(r.meds.length) + 'টি ওষুধের ' + bn(can) + 'টি এখানে বিনামূল্যে পাবেন।' + (b.token ? ' কাউন্টারে টোকেন ' + bn(b.token) + ' বলুন।' : '') + '</span></span></div></div>' : '') + '<div class="listcard is-outlined rx-list">' + rows + '</div>' + (asks ? '<div class="t-tiny t-weak">ওষুধের স্টক: ' + updated() + '</div>' : ''));
   }
+  function repOf(b, name) { return reports().filter(function (x) { return x.patient === b.patient && x.name.indexOf(name) === 0 && x.date >= b.date; })[0]; }
+
+  function rxFrom(b, r) {
+    var names = (r.tests || []).length ? r.tests : b.tests || []; if (!names.length) return '';
+    var open = names.some(function (n) { return repOf(b, n); }), inner = ic('file-text').replace('icon-file-text"', 'icon-file-text lead"') + '<span class="label"><span class="t-small t-strong blk">' + bn(names.length) + 'টি রিপোর্ট দেখে লেখা</span><span class="t-tiny t-weak blk">' + names.join(', ') + '</span></span>';
+    return '<div class="card-list">' + (open ? '<a class="row" href="#/member/' + b.patient + '">' + inner + chev() + '</a>' : '<div class="row">' + inner + '</div>') + '</div>';
+  }
   function rxTests(b, r) {
     var names = r.tests || b.tests || []; if (!names.length) return '';
     var cards = names.map(function (name) {
-      var rep = DATA.reports.filter(function (x) { return x.patient === b.patient && x.name === name && x.date >= b.date; })[0], t = hasTest(b.hospital, name);
+      var rep = repOf(b, name), t = hasTest(b.hospital, name);
       var top = function (bd) { return '<div class="h"><div class="t-body t-strong">' + name + '</div>' + bd + '</div>'; };
-      if (rep) return itemCardCol(top(badge('success', 'circle-check', 'রিপোর্ট এসেছে')) + '<a class="go" href="#/member/' + b.patient + '"><span>রিপোর্ট দেখুন</span>' + ic('chevron-right') + '</a>');
+      if (b.care === 'report') return itemCardCol(top(badge('success', 'circle-check', 'রিপোর্ট এসেছে')) + (rep ? '<a class="go" href="#/member/' + b.patient + '"><span>রিপোর্ট দেখুন</span>' + ic('chevron-right') + '</a>' : ''));
       if (t) return itemCardCol(top(badge('success', 'circle-check', 'এই হাসপাতালে হয়')) + '<div class="stack-8"><div class="meta">' + ic('map-pin', true) + '<span>' + t.room + '</span></div><div class="meta">' + ic('clock', true) + '<span>' + t.time + '</span></div><div class="meta">' + ic('file-text', true) + '<span>রিপোর্ট ' + t.report + ' পাবেন</span></div></div>');
       var alt = elsewhere(b.hospital, function (x) { return hasTest(x, name); });
       return itemCardCol(top(badge('error', 'ban', 'এই হাসপাতালে হয় না')) + (alt.length ? '<div class="t-small">যে সরকারি হাসপাতালে হয়:</div><div class="rx-alt">' + altRows(alt) + '</div>' : '<div class="t-small">কোথায় করাবেন, ডাক্তারকে জিজ্ঞেস করুন।</div>'));
@@ -1854,13 +1897,28 @@
     return section('পরীক্ষা ' + bn(names.length) + 'টি', items(cards));
   }
   function rxVax(b) { var v = vaxOf(b.patient).filter(function (x) { return x.visit === b.id; })[0]; return v ? section('টিকা', vaxRow(v)) : ''; }
+  function visitHead(b) { var d = dept(b.dept); return itemCardCol('<div>' + (b.doctor ? '<div class="t-body t-strong">' + b.doctor + '</div>' : '') + '<div class="t-small t-weak">' + d.name + ' বিভাগ · ' + hosp(b.hospital).short + '</div><div class="t-small t-weak">' + dfull(b.date) + ' · রোগী ' + esc(patientName(b.patient)) + '</div></div>'); }
+
+  route(/^#\/tests\/(\w+)$/, function (id) {
+    var b = booking(id), r = rec(id); if (!b || b.status !== 'done' || !r) return errorView('পরীক্ষার তালিকা পাওয়া যায়নি', 'কোড ৪০৪');
+    if (!b.care) return { redirect: '#/rx/' + id };
+    var ready = b.care === 'report', d = dept(b.dept);
+    return {
+      tab: 'appts', sunk: true, top: topDetail('পরীক্ষার তালিকা', '#/appt/' + id),
+      body: (LIVE ? noteBox('warning', 'triangle-alert', 'এটি ডেমো তালিকা। এটি দেখে কোনো পরীক্ষা করাবেন না।') : '') + visitHead(b) +
+        (ready ? noteBox('success', 'file-text', '<strong>রিপোর্ট এসেছে।</strong> রিপোর্ট নিয়ে রুম ' + d.room + ' এ ডাক্তারকে দেখান।') : '') +
+        section('এরপর কী করবেন', carePlan(b)) + rxTests(b, r) + careDemo(b),
+      foot: actionbar((ready ? btn('রুমের পথ দেখুন', 'nav', { data: ' data-to="#/route/' + b.hospital + '/' + b.dept + '"' }) : '') + homeBtn(ready ? 'tertiary' : 'secondary'))
+    };
+  });
   route(/^#\/rx\/(\w+)$/, function (id) {
     var b = booking(id); if (!b || b.status !== 'done') return errorView('প্রেসক্রিপশন পাওয়া যায়নি', 'কোড ৪০৪');
-    var r = rec(id), d = dept(b.dept);
-    var head = itemCardCol('<div>' + (b.doctor ? '<div class="t-body t-strong">' + b.doctor + '</div>' : '') + '<div class="t-small t-weak">' + d.name + ' বিভাগ · ' + hosp(b.hospital).short + '</div><div class="t-small t-weak">' + dfull(b.date) + ' · রোগী ' + esc(patientName(b.patient)) + '</div></div>');
+    if (b.care) return { redirect: '#/tests/' + id };
+    var r = rec(id);
+    var head = visitHead(b);
     var body = !r ? itemCard('<div class="t-small t-weak">এই ভিজিটের প্রেসক্রিপশন এখনো অ্যাপে যোগ হয়নি।</div>') :
       itemCardCol('<div><div class="t-tiny t-weak">রোগ নির্ণয়</div><div class="t-small t-strong">' + r.diagnosis + '</div></div>') +
-      rxMeds(b, r) + rxTests(b, r) + rxVax(b) +
+      rxFrom(b, r) + rxMeds(b, r) + rxVax(b) +
       section('পরামর্শ', itemCard('<ul class="qlist numlist">' + r.advice.map(function (a) { return '<li class="t-small">' + a + '</li>'; }).join('') + '</ul>')) +
       (r.next ? section('পরের সাক্ষাৎ', itemCard('<div class="t-small t-strong">' + dwhen(r.next) + '</div>')) : '');
     if (LIVE) head = noteBox('warning', 'triangle-alert', 'এটি ডেমো প্রেসক্রিপশন। এটি দেখে কোনো ওষুধ কিনবেন না বা খাবেন না।') + head;
@@ -1885,7 +1943,7 @@
   }
   route(/^#\/feedback\/(\w+)$/, function (id) {
     var b = booking(id); if (!b) return errorView('অ্যাপয়েন্টমেন্ট পাওয়া যায়নি', 'কোড ৪০৪');
-    if (b.status !== 'done' || b.feedback) return { redirect: '#/appt/' + id };
+    if (b.status !== 'done' || b.care || b.feedback) return { redirect: '#/appt/' + id };
     var F = UI.f.fb; if (!F || F.id !== id) F = UI.f.fb = { id: id, ratings: {}, tags: {}, note: '', anon: true };
     var cards = FB_S.filter(function (s) { return s[0] !== 'test' || (b.tests && b.tests.length); }).map(function (s) {
       var sub = s[0] === 'doctor' ? (b.doctor ? b.doctor + ', ' : '') + dept(b.dept).name + ' বিভাগ' : s[0] === 'test' ? b.tests.join(', ') : s[0] === 'env' ? 'পরিষ্কার পরিচ্ছন্নতা, বসার জায়গা, টয়লেট' : '';
@@ -1932,20 +1990,26 @@
 
 
   function liveVisit(b) {
-    var on = DATA.doctorsFor(b.hospital, b.dept), here = on.filter(function (x) { return x.days.indexOf(dow(b.date)) >= 0; })[0] || on[0], r = DATA.visitRecord();
-    b.doctor = here.name; b.tests = []; S.records[b.id] = r;
+    var on = DATA.doctorsFor(b.hospital, b.dept), here = on.filter(function (x) { return x.days.indexOf(dow(b.date)) >= 0; })[0] || on[0], tests = S.bookings.filter(function (x) { return x.status === 'done' && x.id !== b.id; }).length % 2 === 1, r = DATA.visitRecord(tests);
+
+    b.doctor = here.name; b.tests = r.tests; S.records[b.id] = r;
+    if (tests) b.care = 'tests'; else liveMeds(b, r);
+  }
+  function liveMeds(b, r) {
     S.meds = S.meds.filter(function (m) { return m.patient !== b.patient; }).concat([{ patient: b.patient, name: r.meds[0].name, how: '১টা ট্যাবলেট · দিনে ২ বার খাবারের পরে', left: 7 }, { patient: b.patient, name: r.meds[1].name, how: '১টা ক্যাপসুল · সকালে খাবারের আগে', left: 14 }]);
     patient(b.patient).treatment = { dept: b.dept, condition: 'ডাক্তারের পরামর্শ' };
   }
   function liveStep() {
     if (curHash === '#/verify') { var L = UI.f.login; return L && L.step === 'otp' ? { text: 'এখানে এসএমএস যায় না। আপনার কোড ' + bn(DATA.OTP_CODE) } : { text: 'এখানে এসএমএস যায় না। যেকোনো নম্বর লিখুন, কোড এখানেই দেখাবে।' }; }
     if (/^#\/book\/(pay|qr|failed)/.test(curHash)) return { text: 'আসল টাকা কাটবে না, পিন বা কার্ডের তথ্যও লাগবে না।' };
-    if (!/^#\/(home|appts?|live|notifications|book\/done)\b/.test(curHash)) return null;
+    if (!/^#\/(home|appts?|live|notifications|tests|book\/done)\b/.test(curHash)) return null;
     function by(st) { return S.bookings.filter(function (b) { return b.status === st; })[0]; }
     var b = by('called');
     if (b) return { text: esc(patientName(b.patient)) + ' এর ডাক এসেছে। ডাক্তার দেখানো শেষ হলে চাপুন।', label: 'ডাক্তার দেখিয়েছি', act: 'demo-enter', id: b.id };
     if (by('missed')) return { text: 'পরের ফাঁকা ঘরের ডাক একটু পরেই আসবে।' };
     if (by('arrived')) return { text: 'ডেমোতে সিরিয়াল দ্রুত এগোয়, প্রতি ৮ সেকেন্ডে একজন।' };
+    var c = cares()[0];
+    if (c) return c.care === 'tests' ? { text: 'ধরে নিন ' + esc(patientName(c.patient)) + ' এর পরীক্ষা শেষ।', label: 'রিপোর্ট এসেছে', act: 'demo-report', id: c.id } : { text: 'ধরে নিন ডাক্তারকে রিপোর্ট দেখিয়েছেন।', label: 'ডাক্তার দেখেছেন', act: 'demo-rx', id: c.id };
     var due = Object.keys(S.feedbackDue).filter(function (k) { return !S.feedbackDue[k].sent && booking(k) && !booking(k).feedback; })[0];
     if (due) return { text: 'ধরে নিন হাসপাতাল থেকে বাড়ি ফিরেছেন।', label: dueTime(S.feedbackDue[due].at) + ' এ যান', act: 'live-evening', id: due };
     b = S.bookings.filter(function (x) { return x.status === 'confirmed' || x.status === 'cash_due'; }).sort(function (x, y) { return x.date + pad(x.start) < y.date + pad(y.start) ? -1 : 1; })[0];
