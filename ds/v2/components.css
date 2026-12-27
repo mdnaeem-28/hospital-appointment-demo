@@ -88,6 +88,8 @@
 .input i { color: var(--icon-weak); }
 .input input, .input select { flex: 1; min-width: 0; width: 100%; border: 0; padding: 0; margin: 0; background: transparent; color: inherit; font-size: inherit; line-height: inherit; outline: 0; }
 .input input::placeholder { color: var(--text-weak); opacity: 1; }
+
+.ds2 .input :is(input, select, textarea):focus-visible { outline: 0; }
 .input:focus-within, .input.is-focus { border-color: var(--stroke-focus); box-shadow: 0 0 0 1px var(--stroke-focus); }
 .input.is-error { background: var(--status-error-weak); border-color: var(--stroke-error); box-shadow: 0 0 0 1px var(--stroke-error); }
 .input.is-disabled { background: var(--fill-disabled); border-color: var(--stroke-weak); color: var(--text-disabled); }

@@ -83,8 +83,8 @@
     hs('h2', 'ঢাকা মেডিকেল কলেজ হাসপাতাল', 'ঢাকা মেডিকেল', 'mch', 'ঢাকা', 'বকশীবাজার', 'সেক্রেটারিয়েট রোড, বকশীবাজার, ঢাকা', 'Dhaka Medical College Hospital', { img: 'hosp-h2.jpg' }),
     hs('h3', 'বরিশাল জেনারেল হাসপাতাল (সদর হাসপাতাল)', 'বরিশাল জেনারেল', 'sadar', 'বরিশাল', 'সদর রোড', 'সদর রোড, বরিশাল', 'Barishal General Hospital'),
     hs('h4', 'বাকেরগঞ্জ উপজেলা স্বাস্থ্য কমপ্লেক্স', 'বাকেরগঞ্জ', 'uhc', 'বরিশাল', 'বাকেরগঞ্জ', 'বাকেরগঞ্জ, বরিশাল', 'Bakerganj Upazila Health Complex', { off: ['rabies'] }),
-    hs('h5', 'উজিরপুর উপজেলা স্বাস্থ্য কমপ্লেক্স', 'উজিরপুর', 'uhc', 'বরিশাল', 'উজিরপুর', 'উজিরপুর, বরিশাল', 'Wazirpur Upazila Health Complex'),
-    hs('h6', 'শহীদ সোহরাওয়ার্দী মেডিকেল কলেজ হাসপাতাল', 'সোহরাওয়ার্দী মেডিকেল', 'mch', 'ঢাকা', 'শেরেবাংলা নগর', 'শেরেবাংলা নগর, ঢাকা', 'Shaheed Suhrawardy Medical College Hospital'),
+    hs('h5', 'উজিরপুর উপজেলা স্বাস্থ্য কমপ্লেক্স', 'উজিরপুর', 'uhc', 'বরিশাল', 'উজিরপুর', 'উজিরপুর, বরিশাল', 'Wazirpur Upazila Health Complex', { buy: ['rabies'] }),
+    hs('h6', 'শহীদ সোহরাওয়ার্দী মেডিকেল কলেজ হাসপাতাল', 'সোহরাওয়ার্দী মেডিকেল', 'mch', 'ঢাকা', 'শেরেবাংলা নগর', 'শেরেবাংলা নগর, ঢাকা', 'Shaheed Suhrawardy Medical College Hospital', { buy: ['rabies'] }),
     hs('h7', 'কুর্মিটোলা জেনারেল হাসপাতাল', 'কুর্মিটোলা জেনারেল', 'sadar', 'ঢাকা', 'কুর্মিটোলা', 'কুর্মিটোলা, ঢাকা', 'Kurmitola General Hospital', { typeLabel: 'জেনারেল হাসপাতাল', on: ['icu'] }),
     hs('h8', 'চট্টগ্রাম মেডিকেল কলেজ হাসপাতাল', 'চট্টগ্রাম মেডিকেল', 'mch', 'চট্টগ্রাম', 'পাঁচলাইশ', 'কে বি ফজলুল কাদের রোড, চট্টগ্রাম', 'Chittagong Medical College Hospital'),
     hs('h9', 'রাজশাহী মেডিকেল কলেজ হাসপাতাল', 'রাজশাহী মেডিকেল', 'mch', 'রাজশাহী', 'লক্ষ্মীপুর', 'লক্ষ্মীপুর, রাজশাহী', 'Rajshahi Medical College Hospital'),
@@ -118,7 +118,7 @@
   var TT = { id: 'tt', name: 'টিটেনাস টিকা', days: 'প্রতিদিন, জরুরি বিভাগ' };
   var RAB = { id: 'rabies', name: 'জলাতঙ্ক (রেবিস) টিকা', days: 'প্রতিদিন, জরুরি বিভাগ' };
   var SNAKE = { id: 'snake', name: 'সাপের কামড়ের ইনজেকশন (অ্যান্টিভেনম)', days: 'প্রতিদিন, জরুরি বিভাগ' };
-  var HEPB = { id: 'hepb', name: 'হেপাটাইটিস বি টিকা', days: 'রবি থেকে বৃহস্পতি, মেডিসিন বিভাগ' };
+  var HEPB = { id: 'hepb', name: 'হেপাটাইটিস বি টিকা', days: 'রবি থেকে বৃহস্পতি, মেডিসিন বিভাগ', buy: true };
   var SERVICES = [
     { id: 'opd', name: 'জরুরি বিভাগ', short: 'জরুরি বিভাগ' },
     { id: 'rabies', name: 'কুকুর বা বিড়ালের কামড়ের টিকা', short: 'রেবিস টিকা' },
@@ -134,14 +134,16 @@
   };
   function findH(id) { return HOSPITALS.filter(function (h) { return h.id === id; })[0]; }
 
+  function buys(h, vid) { return (h.buy || (/^h1000/.test(h.id) && +h.id.slice(-2) % 3 === 0 ? ['rabies'] : [])).indexOf(vid) >= 0; }
+
   function info(id) {
     var h = findH(id), t = TIERS[h.type];
     function has(sid) { return h.off.indexOf(sid) < 0 && (t.services.indexOf(sid) >= 0 || h.on.indexOf(sid) >= 0); }
     var own = h.depts || t.depts, eye = own.indexOf('eye') >= 0, kids = own.indexOf('ped') >= 0;
     return {
       depts: own, tests: h.type === 'specialized' && !eye ? T_SADAR : t.tests,
-      vaccines: (h.type === 'specialized' && kids ? [EPI] : t.vaccines).map(function (v) { return Object.assign({ on: h.off.indexOf(v.id) < 0 }, v); }),
-      services: SERVICES.map(function (s) { return Object.assign({ on: has(s.id) }, s); })
+      vaccines: (h.type === 'specialized' && kids ? [EPI] : t.vaccines).map(function (v) { return Object.assign({ on: h.off.indexOf(v.id) < 0 }, v, { buy: !!v.buy || buys(h, v.id) }); }),
+      services: SERVICES.map(function (s) { return Object.assign({ on: has(s.id), vax: s.id === 'rabies', buy: buys(h, s.id) }, s); })
     };
   }
 

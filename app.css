@@ -368,3 +368,9 @@ a.prof-todo:focus-visible { outline: var(--focus-width) solid var(--stroke-focus
 .rx-alt { margin: 0 0 calc(var(--space-12) * -1); border-top: var(--stroke-thin) solid var(--stroke-weak); }
 .vax-row .badge { margin-top: var(--space-8); }
 a.btn .lbl, a.btn { text-decoration: none; }
+
+.ds2 .topbar > .btn-back { margin-left: calc((var(--space-12) + var(--space-4)) * -1); }
+.ds2 .topbar .slot-r > .iconbtn:last-child { margin-right: calc((var(--space-12) + var(--stroke-thin)) * -1); }
+.ds2 .topbar.is-home > .iconbtn:last-child { margin-right: calc((var(--space-12) + var(--stroke-control)) * -1); }
+.ds2 .topbar.is-home .count-badge { right: var(--space-4); }
+.ds2 .topbar .iconbtn:focus-visible { outline-offset: calc(var(--focus-width) * -1); }

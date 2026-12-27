@@ -666,6 +666,11 @@
     return '<fieldset class="demo-box note is-plain" style="display:flex;flex-direction:column"><legend class="t-small t-strong">ডেমো নিয়ন্ত্রণ</legend><div class="t-small">' + (t ? 'পরীক্ষা শেষ হয়ে রিপোর্ট এলে কী হয় দেখুন।' : 'ডাক্তার রিপোর্ট দেখার পরে কী হয় দেখুন।') + '</div><button type="button" class="btn btn-secondary" data-act="' + (t ? 'demo-report' : 'demo-rx') + '" data-id="' + b.id + '">' + (t ? 'রিপোর্ট এসেছে' : 'ডাক্তার রিপোর্ট দেখেছেন') + '</button></fieldset>';
   }
   function hasVax(hid, vid) { return DATA.info(hid).vaccines.some(function (x) { return x.id === vid && x.on; }); }
+
+  function freeVax(hid, vid) { return DATA.info(hid).vaccines.some(function (x) { return x.id === vid && x.on && !x.buy; }); }
+  function vaxTag(v, none) { return !v.on ? none : v.buy ? badge('warning', 'shopping-bag', 'কিনতে হবে') : badge('success', 'circle-check', 'ফ্রি আছে'); }
+  function svcTag(s) { return s.vax && s.on ? vaxTag(s) : s.on ? badge('success', 'circle-check', 'চালু') : badge('', 'ban', 'বন্ধ'); }
+  var BUY_LINE = 'ফ্রি টিকা এখন নেই। বাইরে থেকে কিনে আনলে এখানে দিয়ে দেবে।';
   function hasTest(hid, name) { return DATA.info(hid).tests.filter(function (t) { return t.name === name; })[0]; }
   // Same district first, never the hospital the person is already looking at.
   function elsewhere(hid, ok) {
@@ -677,12 +682,13 @@
   function updated() { return 'শেষ হালনাগাদ ' + tm(Math.max(0, S.nowMin - 20)) + '।'; }
   route(/^#\/vaccine\/(\w+)$/, function (id) {
     var v = vaxOf().filter(function (x) { return x.id === id; })[0]; if (!v) return errorView('টিকার তথ্য পাওয়া যায়নি', 'কোড ৪০৪');
-    var n = v.days.length, end = v.given >= n, late = vaxLate(v), on = hasVax(v.hospital, v.vid), h = hosp(v.hospital), segs = '';
+    var n = v.days.length, end = v.given >= n, late = vaxLate(v), on = hasVax(v.hospital, v.vid), buy = on && !freeVax(v.hospital, v.vid), h = hosp(v.hospital), segs = '';
     for (var i = 0; i < n; i++) segs += '<span class="seg' + (i < v.given ? ' is-done' : '') + '"></span>';
     var head = itemCardCol('<div class="vax-row"><span class="disc is-small">' + ic('syringe') + '</span><div class="grow"><h1 class="t-h4">' + v.name + '</h1><div class="t-small t-weak">রোগী ' + esc(patientName(v.patient)) + '</div></div></div><div class="steps"><div class="bar" role="img" aria-label="' + bn(n) + ' ডোজের ' + bn(v.given) + 'টি নেওয়া হয়েছে">' + segs + '</div><div class="t-small t-strong">' + bn(n) + ' ডোজের ' + bn(v.given) + 'টি নেওয়া হয়েছে</div></div>');
     var next = end ? noteBox('success', 'circle-check', '<strong>সব ডোজ নেওয়া হয়েছে।</strong> প্রেসক্রিপশনে আর কোনো ডোজ লেখা নেই।') :
       (late ? noteBox('error', 'triangle-alert', '<strong>' + dfull(vaxDate(v, v.given)) + ' এর ডোজ নেওয়া হয়নি।</strong> দেরি না করে ' + v.where + 'ে যান। বাকি ডোজের তারিখ ডাক্তার ঠিক করবেন।') : '') +
-      section(late ? 'বাকি ডোজ' : 'পরের ডোজ', '<div class="listcard is-outlined"><div class="h"><div><div class="t-h4">' + DATA.dday(vaxDate(v, v.given)) + '</div><div class="t-small t-strong">' + DATA.weekday(vaxDate(v, v.given)) + (DATA.away(vaxDate(v, v.given)) ? ', ' + (late ? DATA.away(vaxDate(v, v.given)).replace('আগে', 'পেরিয়ে গেছে') : DATA.away(vaxDate(v, v.given))) : '') + '</div><div class="t-small t-weak">' + ORD5[v.given] + ' ডোজ' + (v.given === n - 1 ? ', এটাই শেষ' : '') + '</div></div>' + (on ? badge('success', 'circle-check', 'টিকা আছে') : badge('error', 'package-x', 'টিকা নেই')) + '</div><div class="stack-8"><div class="meta">' + ic('hospital', true) + '<span>' + h.name + ', ' + v.where + '</span></div>' + (late ? '' : '<div class="meta">' + ic('bell', true) + '<span>ডোজের আগের দিন অ্যাপে মনে করিয়ে দেব।</span></div>') + '<div class="meta">' + ic('clock', true) + '<span>টিকার তথ্য: ' + updated() + '</span></div></div></div>') +
+      section(late ? 'বাকি ডোজ' : 'পরের ডোজ', '<div class="listcard is-outlined"><div class="h"><div><div class="t-h4">' + DATA.dday(vaxDate(v, v.given)) + '</div><div class="t-small t-strong">' + DATA.weekday(vaxDate(v, v.given)) + (DATA.away(vaxDate(v, v.given)) ? ', ' + (late ? DATA.away(vaxDate(v, v.given)).replace('আগে', 'পেরিয়ে গেছে') : DATA.away(vaxDate(v, v.given))) : '') + '</div><div class="t-small t-weak">' + ORD5[v.given] + ' ডোজ' + (v.given === n - 1 ? ', এটাই শেষ' : '') + '</div></div>' + vaxTag({ on: on, buy: buy }, badge('error', 'package-x', 'টিকা নেই')) + '</div><div class="stack-8"><div class="meta">' + ic('hospital', true) + '<span>' + h.name + ', ' + v.where + '</span></div>' + (buy ? '<div class="meta">' + ic('shopping-bag', true) + '<span>' + BUY_LINE + '</span></div>' : '') + (late ? '' : '<div class="meta">' + ic('bell', true) + '<span>ডোজের আগের দিন অ্যাপে মনে করিয়ে দেব।</span></div>') + '<div class="meta">' + ic('clock', true) + '<span>টিকার তথ্য: ' + updated() + '</span></div></div></div>') +
+      (buy ? section('কোথায় ফ্রি আছে', '<div class="card-list">' + altRows(elsewhere(v.hospital, function (x) { return freeVax(x, v.vid); })) + '</div><div class="t-tiny t-weak">যাওয়ার আগে ফোন করে নিশ্চিত হোন।</div>') : '') +
       (on ? '' : section('এই টিকা কোথায় আছে', '<div class="card-list">' + altRows(elsewhere(v.hospital, function (x) { return hasVax(x, v.vid); })) + '</div><div class="t-tiny t-weak">যাওয়ার আগে ফোন করে নিশ্চিত হোন।</div>'));
     var list = v.days.map(function (day, k) {
       var done = k < v.given, now = k === v.given, dt = vaxDate(v, k);
@@ -709,11 +715,11 @@
   };
 
   route(/^#\/home$/, function () {
-    UI.after = null; UI.toBook = false;
+    UI.after = null; UI.toBook = false; UI.locWhy = '';
     var p = active() || { id: null };
     var more = myBookings(p.id, 'upcoming').filter(function (b) { var n = nextBooking(p.id); return n && b.id !== n.id; });
     return {
-      tab: 'home', sunk: true, top: topHome(), foot: bottomNav('home'), after: function () { initSlides(); fbPopup(); },
+      tab: 'home', sunk: true, top: topHome(), foot: bottomNav('home'), after: function () { initSlides(); fbPopup(); askPlace(); },
       body: profCard() + (S.prefs.awareness ? slideBanner() : '') +
         '<section class="stack-8"><h2 class="group-title">পরের অ্যাপয়েন্টমেন্ট</h2>' + patientChips() + homeCard(p.id) + fbCard() + '</section>' +
         (nextBooking(p.id) && ['confirmed', 'cash_due', 'closed'].indexOf(nextBooking(p.id).status) >= 0 ? '<section>' + roomLine(dept(nextBooking(p.id).dept)) + '</section>' : '') +
@@ -1460,7 +1466,7 @@
     return pic;
   }
   function svcBadges(hid) {
-    return '<span class="svc-badges">' + DATA.info(hid).services.map(function (s) { return badge(s.on ? 'success' : '', s.on ? 'circle-check' : 'ban', s.short + (s.on ? ' চালু' : ' বন্ধ')); }).join('') + '</span>';
+    return '<span class="svc-badges">' + DATA.info(hid).services.map(function (s) { return s.vax && s.on ? badge(s.buy ? 'warning' : 'success', s.buy ? 'shopping-bag' : 'circle-check', s.short + (s.buy ? ' কিনতে হবে' : ' ফ্রি')) : badge(s.on ? 'success' : '', s.on ? 'circle-check' : 'ban', s.short + (s.on ? ' চালু' : ' বন্ধ')); }).join('') + '</span>';
   }
 
   function plain(s) { return String(s).normalize('NFC').toLowerCase().replace(/[\s\-,.()]+/g, ' ').trim(); }
@@ -1621,7 +1627,7 @@
     var info = DATA.info(id);
     var depts = '<div class="dept-grid">' + hospDepts(id).map(function (d) { return '<a class="dept-tile" href="#/dept/' + id + '/' + d.id + '"><span class="disc is-small">' + ic(d.icon) + '</span><span class="t-small t-strong blk">' + d.name + '</span><span class="t-tiny t-weak blk">রুম ' + d.room + '</span></a>'; }).join('') + '</div>';
     var tests = items(info.tests.map(function (t) { return itemCard('<div><div class="t-small t-strong">' + t.name + '</div><div class="t-tiny t-weak">' + t.room + '</div><div class="t-tiny t-weak">' + t.time + '</div><div class="t-tiny t-weak">রিপোর্ট: ' + t.report + '</div></div>'); }));
-    var vax = info.vaccines.length ? items(info.vaccines.map(function (v) { return itemCard('<div><div class="t-small t-strong">' + v.name + '</div><div class="t-tiny t-weak">' + (v.on ? v.days : 'এই হাসপাতালে এখন দেওয়া হয় না') + '</div></div>' + (v.on ? '' : badge('error', 'ban', 'নেই'))); })) : itemCard('<div class="t-small t-weak">এই হাসপাতালে টিকা দেওয়া হয় না।</div>');
+    var vax = info.vaccines.length ? items(info.vaccines.map(function (v) { return itemCard('<div><div class="t-small t-strong">' + v.name + '</div><div class="t-tiny t-weak">' + (v.on ? v.days : 'এই হাসপাতালে এখন দেওয়া হয় না') + '</div>' + (v.on && v.buy ? '<div class="t-tiny t-weak">' + BUY_LINE + '</div>' : '') + '</div>' + vaxTag(v, badge('error', 'ban', 'নেই'))); })) + '<div class="t-tiny t-weak">' + (LIVE ? 'এটি ডেমো তথ্য। আসল অবস্থা হাসপাতালে জেনে নিন।' : updated() + ' যাওয়ার আগে ফোন করে নিশ্চিত হোন।') + '</div>' : itemCard('<div class="t-small t-weak">এই হাসপাতালে টিকা দেওয়া হয় না।</div>');
     if (part === 'dept') return section('বিভাগ', depts);
     if (part === 'rest') return section('পরীক্ষা', tests) + section('টিকা ও ইনজেকশন', vax);
     return section('বিভাগ', depts) + section('পরীক্ষা', tests) + section('টিকা ও ইনজেকশন', vax);
@@ -1629,7 +1635,7 @@
   route(/^#\/hospital\/(\w+)$/, function (id) {
     var h = hosp(id); if (!h) return errorView('হাসপাতালটি পাওয়া যায়নি', 'কোড ৪০৪');
     var info = DATA.info(id), m = mark(id);
-    var svc = '<div class="card-list">' + info.services.map(function (s) { return '<div class="row"><span class="label">' + s.name + '</span>' + (s.on ? badge('success', 'circle-check', 'চালু') : badge('', 'ban', 'বন্ধ')) + '</div>'; }).join('') + '</div>';
+    var svc = '<div class="card-list">' + info.services.map(function (s) { return '<div class="row"><span class="label">' + s.name + '</span>' + svcTag(s) + '</div>'; }).join('') + '</div>';
     return {
       tab: 'home', sunk: true, top: topDetail('হাসপাতালের তথ্য', '#/home'),
       body: hospPhoto(h, 'is-cover') + '<div class="stack-8"><h1 class="t-h2">' + h.name + '</h1><div>' + typeBadge(h) + '</div><p class="t-small t-weak">' + h.address + '</p>' + (m ? '<p class="t-tiny t-strong">' + m + '</p>' : '') + (id === S.myHospital ? '' : keepBtn(id)) + '</div>' +
@@ -1650,13 +1656,14 @@
 
   var DIVS = ['বরিশাল', 'চট্টগ্রাম', 'ঢাকা', 'খুলনা', 'ময়মনসিংহ', 'রাজশাহী', 'রংপুর', 'সিলেট'].map(function (d) { return d.normalize('NFC'); });
   var DISTS = Object.keys(DATA.areas).sort(function (a, b) { return a.localeCompare(b, 'bn'); });
+  var PLACES = window.PLACES_BD || {};
   var AREAS = (function () {
     var n = {}, l = [], at = {};
     DATA.hospitals.forEach(function (h) { var k = h.district + '|' + h.up; (at[k] = at[k] || []).push(h); });
     DISTS.forEach(function (d) { Object.keys(DATA.areas[d][2]).forEach(function (u) { n[u] = (n[u] || 0) + 1; }); });
     DISTS.forEach(function (d) {
       var ups = Object.keys(DATA.areas[d][2]).sort(function (a, b) { var x = / (সদর|শহর)$/.test(a) ? 0 : 1, y = / (সদর|শহর)$/.test(b) ? 0 : 1; return x - y || a.localeCompare(b, 'bn'); });
-      ups.forEach(function (u) { l.push({ name: n[u] > 1 ? u + ', ' + d : u, short: u, district: d, en: DATA.areas[d][2][u] + ' ' + distEn(d), hosp: byRank(at[d + '|' + u] || []).map(function (h) { return h.id; }) }); });
+      ups.forEach(function (u) { l.push({ name: n[u] > 1 ? u + ', ' + d : u, short: u, district: d, en: DATA.areas[d][2][u] + ' ' + distEn(d), hosp: byRank(at[d + '|' + u] || []).map(function (h) { return h.id; }), pts: (PLACES[d] || {})[u] || [] }); });
     });
     return l;
   })();
@@ -1687,7 +1694,7 @@
     return {
       tab: 'home', sunk: true, top: topDetail('আপনার জেলা', '#/home'), foot: '',
       body: '<p class="t-small t-weak">আগে জেলা, তারপর উপজেলা বাছুন। কাছের হাসপাতাল আর জরুরি নম্বর সেই অনুযায়ী দেখাবে।</p>' +
-        (LIVE ? '' : btn('বর্তমান লোকেশন নিন', 'area-gps', { kind: 'secondary', icon: 'locate-fixed' })) +
+        btn('বর্তমান লোকেশন নিন', 'area-gps', { kind: 'secondary', icon: 'locate-fixed' }) + (UI.locWhy ? noteBox('warning', 'map-pin-off', LOC_WHY[UI.locWhy] + ' নিচের তালিকা থেকে জেলা বাছুন।') : '') +
         '<div class="field"><label class="field-label" for="lq">জেলা বা উপজেলা খুঁজুন</label><div class="input search">' + ic('search').replace('icon-search"', 'icon-search lead"') + '<input id="lq" type="search" placeholder="যেমন বাকেরগঞ্জ" value="' + esc(UI.lq || '') + '" data-oninput="area-search" autocomplete="off">' + micBtn('lq') + '</div></div>' +
         '<div id="alist" class="stack-16">' + areaList() + '</div>'
     };
@@ -1698,13 +1705,51 @@
     S.hospital = S.myHospital && a.hosp.indexOf(S.myHospital) >= 0 ? S.myHospital : areaMain(a);
     UI.lq = ''; UI.ld = undefined; save();
   }
+  function takeArea(a) { setArea(a); UI.pick = {}; UI.locWhy = ''; if (S.draft && !S.draft.dept) { S.draft.hospital = S.hospital; save(); } }
   H['pick-area'] = function (el) {
-    var a = areaOf(el.getAttribute('data-name'));
-    setArea(a); UI.pick = {}; if (S.draft && !S.draft.dept) { S.draft.hospital = S.hospital; save(); } back('#/home');
+    takeArea(areaOf(el.getAttribute('data-name'))); back('#/home');
     toast(placeName() + ' বাছা হয়েছে। হাসপাতাল আর জরুরি নম্বর সেই অনুযায়ী দেখাবে।', { type: 'success', ms: 4000 });
   };
 
-  H['area-gps'] = function () { setArea(HOME_AREA); back('#/home'); toast('লোকেশন পাওয়া গেছে: ' + HOME_AREA.name, { type: 'success', ms: 3500 }); };
+  var LOC_WHY = { off: 'লোকেশনের অনুমতি দেওয়া হয়নি।', none: 'লোকেশন পাওয়া যায়নি। ফোনের লোকেশন চালু আছে কি না দেখুন।', rough: 'লোকেশন ঠিকমতো ধরা যায়নি।', far: 'আপনার লোকেশন বাংলাদেশের কোনো উপজেলার কাছে নয়।' };
+  function nearestArea(lat, lon) {
+    var best = null, km = Infinity, k = Math.cos(lat * Math.PI / 180);
+    AREAS.forEach(function (a) { a.pts.forEach(function (p) { var x = (p[1] - lon) * k, y = p[0] - lat, d = Math.sqrt(x * x + y * y) * 111.2; if (d < km) { km = d; best = a; } }); });
+    return { a: best, km: km };
+  }
+  var locRun = 0;
+  function locate(el) {
+    var my = ++locRun, at = curHash, was = S.area, timer;
+
+    function late() { clearTimeout(timer); if (my !== locRun) return true; locRun++; return curHash !== at || S.area !== was; }
+    function fail(why) { if (late() || !el) return; UI.locWhy = why; closeLayer(); if (at === '#/location') rerender(); else go('#/location'); }
+    if (!navigator.geolocation) { fail('none'); return; }
+    if (el) el.classList.add('is-busy');
+    timer = setTimeout(function () { fail('none'); }, 40000);
+    navigator.geolocation.getCurrentPosition(function (p) {
+      var r = nearestArea(p.coords.latitude, p.coords.longitude);
+      if (!r.a || r.km > 45) { fail('far'); return; }
+      if (p.coords.accuracy > 20000) { fail('rough'); return; }
+      if (late()) return;
+      takeArea(r.a); closeLayer(); if (at === '#/location') back('#/home'); else rerender();
+      toast('আপনার লোকেশন: ' + placeName() + '।', { type: 'success', ms: 8000, action: { act: 'nav', data: ' data-to="#/location"', label: 'বদলান' } });
+    }, function (e) { fail(e.code === 1 ? 'off' : 'none'); }, { enableHighAccuracy: false, timeout: 15000, maximumAge: el ? 0 : 600000 });
+  }
+
+  function askPlace() {
+    if (!LIVE || !S.noticed || S.placeAsked || hospKnown() || UI.layer) return;
+    function show(state) {
+      if (S.placeAsked || hospKnown() || UI.layer || curHash !== '#/home') return;
+      S.placeAsked = true; save();
+      if (state === 'granted') { locate(); return; }
+      if (state === 'denied') return;
+      sheet('কাছের হাসপাতাল দেখাব?', '<p class="t-body">লোকেশন দিলে আপনার জেলা আর কাছের সরকারি হাসপাতাল নিজে থেকে বেছে দেব।</p><p class="t-small t-weak">অ্যাপ আপনার লোকেশন কোথাও পাঠায় না।</p>' + btn('বর্তমান লোকেশন নিন', 'area-gps', { icon: 'locate-fixed' }) + btn('নিজে জেলা বাছব', 'place-hand', { kind: 'tertiary' }));
+    }
+    if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(function (r) { show(r.state); }, function () { show(''); }); else show('');
+  }
+  H['place-hand'] = function () { closeLayer(); go('#/location'); };
+
+  H['area-gps'] = function (el) { if (LIVE) { locate(el); return; } setArea(HOME_AREA); back('#/home'); toast('লোকেশন পাওয়া গেছে: ' + HOME_AREA.name, { type: 'success', ms: 3500 }); };
   route(/^#\/hospitals(\?for=emergency)?$/, function (er) {
     return { tab: er ? 'emergency' : 'home', sunk: true, top: topDetail('হাসপাতাল খুঁজুন', er ? '#/emergency' : '#/home'), foot: '', body: (er ? '' : '<p class="t-small t-weak">যে হাসপাতাল "আমার হাসপাতাল" হিসেবে রাখবেন, হোমের তথ্য, নম্বর আর পরামর্শ সেই অনুযায়ী দেখাবে।</p>') + searchField() + '<div id="hlist" data-mode="' + (er ? 'find-er' : 'find') + '">' + findList(!!er) + '</div>' };
   });
@@ -1773,16 +1818,17 @@
     return n ? n[1] : null;
   }
   function serviceOn(hid, sid) { return DATA.info(hid).services.some(function (s) { return s.id === sid && s.on; }); }
-  function nearestWith(sid, hid) {
+  function nearestWith(sid, hid, free) {
     var here = hosp(hid).district, div = DATA.areas[here][1];
     var order = byRank(DATA.hospitals).map(function (h, i) { return [h.district === here ? 0 : DATA.areas[h.district][1] === div ? 1 : 2, i, h]; }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1]; }).map(function (x) { return x[2]; });
-    return order.filter(function (h) { return h.id !== hid && serviceOn(h.id, sid); })[0];
+    return order.filter(function (h) { return h.id !== hid && serviceOn(h.id, sid) && (!free || freeVax(h.id, sid)); })[0];
   }
   function erWarn(hid, plain) {
-    var sid = neededService(); if (!sid || serviceOn(hid, sid)) return '';
-    var alt = nearestWith(sid, hid);
+    var sid = neededService(); if (!sid) return '';
+    var has = serviceOn(hid, sid), buy = has && sid === 'rabies' && !freeVax(hid, sid); if (has && !buy) return '';
+    var alt = nearestWith(sid, hid, buy);
     var name = DATA.info(hid).services.filter(function (s) { return s.id === sid; })[0].short;
-    return noteBox('warning', 'triangle-alert', 'এই হাসপাতালে ' + name + ' নেই।' + (alt ? ' কাছের হাসপাতালে চালু: <strong>' + alt.short + (alt.district === hosp(hid).district ? '' : ', ' + alt.district) + '</strong>।' + (plain ? '' : '<br>' + btn(alt.short + ' বেছে নিন', 'em-use', { kind: 'secondary', size: 'medium', block: false, data: ' data-id="' + alt.id + '"' })) : ''));
+    return noteBox('warning', 'triangle-alert', 'এই হাসপাতালে ' + name + (buy ? ' দেয়, তবে কিনতে হবে।' : ' নেই।') + (alt ? (buy ? ' ফ্রি আছে: <strong>' : ' কাছের হাসপাতালে চালু: <strong>') + alt.short + (alt.district === hosp(hid).district ? '' : ', ' + alt.district) + '</strong>।' + (plain ? '' : '<br>' + btn(alt.short + ' বেছে নিন', 'em-use', { kind: 'secondary', size: 'medium', block: false, data: ' data-id="' + alt.id + '"' })) : ''));
   }
   H['em-use'] = function (el) { S.emergency.hospital = el.getAttribute('data-id'); save(); rerender(); toast('হাসপাতাল: ' + hosp(S.emergency.hospital).short, { type: 'info', ms: 3000 }); };
 
@@ -1817,7 +1863,7 @@
       body: danger + section('কোন হাসপাতাল কাছে?', '<a class="input search er-search" href="#/emergency/search" aria-label="হাসপাতাল খুঁজুন">' + ic('search').replace('icon-search"', 'icon-search lead"') + '<span class="val t-weak">হাসপাতাল, জেলা বা উপজেলা</span></a>' + areaRow()) + ticketPart() + section('জরুরি নম্বর', hotlineRows()) + stepsPart()
     };
     var h = hosp(erHosp());
-    var svc = DATA.info(h.id).services.map(function (s) { return '<div class="row"><span class="label">' + s.name + '</span>' + (s.on ? badge('success', 'circle-check', 'চালু') : badge('', 'ban', 'বন্ধ')) + '</div>'; }).join('');
+    var svc = DATA.info(h.id).services.map(function (s) { return '<div class="row"><span class="label">' + s.name + '</span>' + svcTag(s) + '</div>'; }).join('');
     return {
       tab: 'emergency', sunk: true, top: topTab('জরুরি'), foot: bottomNav('emergency'),
       body: danger +
@@ -2029,7 +2075,7 @@
   function liveNotice() {
     dialog('শুরু করার আগে', '<ul class="qlist numlist"><li class="t-small">এটি ডিজাইন যাচাইয়ের ডেমো। আসল সরকারি অ্যাপ নয়।</li><li class="t-small">এখানকার টিকিট, সিরিয়াল আর টাকা আসল নয়। এটি দেখে হাসপাতালে যাবেন না।</li><li class="t-small">হাসপাতালের নাম ও এলাকা আসল। ডাক্তার, রুম, সেবার তথ্য আর বেশির ভাগ ছবি কাল্পনিক।</li><li class="t-small">আপনার লেখা তথ্য শুধু এই ফোনে থাকে। মাইকে বললে কথা লেখায় বদলায় আপনার ব্রাউজারের সেবা।</li><li class="t-small">সত্যি জরুরি হলে ৯৯৯ এ কল করুন।</li></ul><div class="actions">' + btn('বুঝেছি, শুরু করি', 'live-ok') + '</div>');
   }
-  H['live-ok'] = function () { S.noticed = true; save(); closeLayer(); };
+  H['live-ok'] = function () { S.noticed = true; save(); closeLayer(); if (curHash === '#/home') askPlace(); };
   H['live-day'] = function (el) {
     var b = booking(el.getAttribute('data-id')); jumpTo(b.date, b.start);
     S.activePatient = b.patient; $('#toasts').innerHTML = '';
