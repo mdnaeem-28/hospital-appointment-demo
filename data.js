@@ -53,7 +53,12 @@
       conditions: ['হার্নিয়া', 'পিত্তথলির পাথর', 'অ্যাপেন্ডিক্স', 'পাইলস', 'টিউমার বা চাকা', 'কাটা ঘা ও ফোড়া'] },
     { id: 'neuro', name: 'নিউরো মেডিসিন', icon: 'brain', desc: 'মাথা ব্যথা, স্ট্রোক ও স্নায়ুর রোগ', room: '৩১৮', closedDates: [],
       doctors: [dr('ডা. গোলাম কিবরিয়া', 'm', PROF, 'এমবিবিএস, এমডি (নিউরোলজি)', B), dr('ডা. ইশরাত জাহান', 'f', ASST, 'এমবিবিএস, এমডি (নিউরোলজি)', ALL)],
-      conditions: ['অনেক দিনের মাথা ব্যথা', 'স্ট্রোকের পরের চিকিৎসা', 'খিঁচুনি', 'হাত পা অবশ হওয়া', 'হাত কাঁপা', 'ভুলে যাওয়া'] }
+      conditions: ['অনেক দিনের মাথা ব্যথা', 'স্ট্রোকের পরের চিকিৎসা', 'খিঁচুনি', 'হাত পা অবশ হওয়া', 'হাত কাঁপা', 'ভুলে যাওয়া'] },
+
+    { id: 'mental', name: 'মানসিক স্বাস্থ্য', icon: 'smile', desc: 'দুশ্চিন্তা, মন খারাপ, ঘুম ও আসক্তির সমস্যা', room: '২০৮', closedDates: [], doctors: [],
+      conditions: ['অনেক দিন মন খারাপ', 'বেশি দুশ্চিন্তা ও ভয়', 'ঘুমের সমস্যা', 'আসক্তি', 'আচরণে হঠাৎ বদল'] },
+    { id: 'dental', name: 'দন্ত', icon: 'smile', desc: 'দাঁত ও মাড়ির ব্যথা', room: '১০৫', closedDates: [], doctors: [],
+      conditions: ['দাঁতে ব্যথা', 'মাড়ি ফোলা ও রক্ত পড়া', 'দাঁতে গর্ত', 'দাঁত তোলা', 'মুখে ঘা'] }
   ];
 
 
@@ -82,6 +87,18 @@
     hs('h13', 'জাতীয় চক্ষু বিজ্ঞান ইনস্টিটিউট ও হাসপাতাল', 'জাতীয় চক্ষু ইনস্টিটিউট', 'specialized', 'ঢাকা', 'আগারগাঁও', 'শেরেবাংলা নগর, আগারগাঁও, ঢাকা', 'National Institute of Ophthalmology Dhaka'),
     hs('h14', 'ঝালকাঠি সদর হাসপাতাল', 'ঝালকাঠি সদর', 'sadar', 'ঝালকাঠি', 'ঝালকাঠি সদর', 'ঝালকাঠি সদর, ঝালকাঠি', 'Jhalokati Sadar Hospital', { off: ['rabies'] })
   ];
+
+  var BD = root.HOSP_BD || { areas: {}, ups: {}, uhc: [], list: [] };
+  HOSPITALS.forEach(function (h) { h.district = h.district.normalize('NFC'); h.up = BD.ups[h.id] || h.area; h.en = h.mapq; });
+  function where(up, district) { return up.indexOf(district) === 0 ? up : up + ', ' + district; }
+  function add(id, name, short, type, district, up, en, more) {
+    HOSPITALS.push(hs(id, name, short, type, district, up, where(up, district), en + ' ' + BD.areas[district][0], Object.assign({ up: up, en: en }, more)));
+  }
+  BD.uhc.forEach(function (x) { add(x[0], x[2] + ' উপজেলা স্বাস্থ্য কমপ্লেক্স', x[2], 'uhc', x[1], x[2], x[3]); });
+  BD.list.forEach(function (x) {
+    var m = {}; if (x[7]) m.depts = x[7].split(' '); if (x[8]) m.typeLabel = x[8]; if (x[8] === 'সরকারি হাসপাতাল') m.small = true;
+    add(x[0], x[1], x[2], x[3], x[4], x[5], x[6], m);
+  });
 
 
   function test(name, room, time, report) { return { name: name, room: room, time: time, report: report }; }
@@ -113,9 +130,10 @@
   function info(id) {
     var h = findH(id), t = TIERS[h.type];
     function has(sid) { return h.off.indexOf(sid) < 0 && (t.services.indexOf(sid) >= 0 || h.on.indexOf(sid) >= 0); }
+    var own = h.depts || t.depts, eye = own.indexOf('eye') >= 0, kids = own.indexOf('ped') >= 0;
     return {
-      depts: t.depts, tests: t.tests,
-      vaccines: t.vaccines.map(function (v) { return Object.assign({ on: h.off.indexOf(v.id) < 0 }, v); }),
+      depts: own, tests: h.type === 'specialized' && !eye ? T_SADAR : t.tests,
+      vaccines: (h.type === 'specialized' && kids ? [EPI] : t.vaccines).map(function (v) { return Object.assign({ on: h.off.indexOf(v.id) < 0 }, v); }),
       services: SERVICES.map(function (s) { return Object.assign({ on: has(s.id) }, s); })
     };
   }
@@ -175,6 +193,8 @@
     DEMO_PHONE: '01712345678',
     district: 'বরিশাল', 
     hospitals: HOSPITALS,
+    areas: BD.areas,
+    where: where,
     info: info,
     doctorsFor: doctorsFor,
     depts: DEPTS,
